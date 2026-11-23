@@ -34,6 +34,9 @@ const PERFIL_VACIO = {
 
 export default function App() {
   const [verificandoSesion, setVerificandoSesion] = useState(true);
+  const [recuperandoContrasena, setRecuperandoContrasena] = useState(() =>
+    window.location.hash.includes('type=recovery')
+  );
   const [vista, setVista] = useState('dashboard');
   const [vistaAnterior, setVistaAnterior] = useState('dashboard');
   const [drawerAbierto, setDrawerAbierto] = useState(false);
@@ -69,8 +72,10 @@ export default function App() {
       return;
     }
 
+    const esEnlaceRecuperacion = window.location.hash.includes('type=recovery');
+
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session?.user) {
+      if (session?.user && !esEnlaceRecuperacion) {
         await cargarDatosUsuario(session.user);
       }
       setVerificandoSesion(false);
@@ -79,10 +84,14 @@ export default function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecuperandoContrasena(true);
+        setVerificandoSesion(false);
+      } else if (event === 'SIGNED_OUT') {
         setUsuario(null);
         setPerfil(PERFIL_VACIO);
         setEvidencias([]);
+        setRecuperandoContrasena(false);
         setVista('dashboard');
       }
     });
@@ -102,6 +111,7 @@ export default function App() {
     setUsuario(null);
     setPerfil(PERFIL_VACIO);
     setEvidencias([]);
+    setRecuperandoContrasena(false);
     setVista('dashboard');
   };
 
@@ -143,9 +153,11 @@ export default function App() {
             <div className="w-8 h-8 border-2 border-[#236B63] border-t-transparent rounded-full animate-spin" />
             <p className="text-xs font-medium">Verificando sesión...</p>
           </div>
-        ) : !usuario ? (
+        ) : !usuario || recuperandoContrasena ? (
           <Login
+            modoRecuperacion={recuperandoContrasena}
             onSuccess={async (user) => {
+              setRecuperandoContrasena(false);
               await cargarDatosUsuario(user);
               setVista('dashboard');
             }}

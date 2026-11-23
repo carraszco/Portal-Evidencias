@@ -22,10 +22,16 @@ function traducirErrorAuth(error) {
   if (msg.includes('password should be at least')) {
     return 'La contraseña debe tener al menos 6 caracteres.';
   }
+  if (msg.includes('new password should be different')) {
+    return 'La nueva contraseña debe ser distinta a la anterior.';
+  }
+  if (msg.includes('for security purposes') || msg.includes('rate limit')) {
+    return 'Por seguridad, espera unos segundos antes de solicitar otro correo.';
+  }
   if (msg.includes('invalid email')) {
     return 'Ingresa un correo electrónico válido.';
   }
-  return error?.message || 'No se pudo verificar la cuenta.';
+  return error?.message || 'No se pudo procesar la solicitud.';
 }
 
 async function eliminarArchivoStorage(archivoUrl) {
@@ -88,6 +94,28 @@ export async function iniciarSesion(email, password) {
     { onConflict: 'id', ignoreDuplicates: true }
   );
 
+  return data.user;
+}
+
+export async function solicitarRecuperacionContrasena(email) {
+  verificarConexion();
+  const correoLimpio = email.trim().toLowerCase();
+
+  const { error } = await supabase.auth.resetPasswordForEmail(correoLimpio, {
+    redirectTo: `${window.location.origin}/`,
+  });
+
+  if (error) throw new Error(traducirErrorAuth(error));
+}
+
+export async function actualizarContrasena(nuevaPassword) {
+  verificarConexion();
+
+  const { data, error } = await supabase.auth.updateUser({
+    password: nuevaPassword,
+  });
+
+  if (error) throw new Error(traducirErrorAuth(error));
   return data.user;
 }
 
