@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const APP_URL = 'https://portal-evidencias.vercel.app/';
 
 function verificarConexion() {
   if (!supabase) {
@@ -52,6 +53,7 @@ export async function registrarUsuario(email, password, nombreCompleto) {
     password,
     options: {
       data: { nombre_completo: nombreCompleto.trim() },
+      emailRedirectTo: APP_URL,
     },
   });
 
@@ -102,7 +104,7 @@ export async function solicitarRecuperacionContrasena(email) {
   const correoLimpio = email.trim().toLowerCase();
 
   const { error } = await supabase.auth.resetPasswordForEmail(correoLimpio, {
-    redirectTo: `${window.location.origin}/`,
+    redirectTo: APP_URL,
   });
 
   if (error) throw new Error(traducirErrorAuth(error));

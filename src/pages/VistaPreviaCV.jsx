@@ -1,6 +1,13 @@
-import { ChevronLeft, Printer, Mail, Phone, MapPin, Link2 } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronLeft, Download, Mail, Phone, MapPin, Link2 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 
 export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
+  const [generando, setGenerando] = useState(false);
+
   const porSeccion = (sec) => evidencias.filter((e) => e.seccion === sec);
 
   const academica = porSeccion('academica');
@@ -11,9 +18,269 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
 
   const totalHoras = extraordinaria.reduce((acc, item) => acc + Number(item.horas || 0), 0);
 
+  const generarPDF = async () => {
+    setGenerando(true);
+    try {
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'letter',
+      });
+
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 16;
+      const contentWidth = pageWidth - margin * 2;
+      let y = 18;
+
+      const asegurarEspacio = (altoNecesario = 12) => {
+        if (y + altoNecesario > pageHeight - 16) {
+          doc.addPage();
+          y = 18;
+        }
+      };
+
+      const dibujarTituloSeccion = (titulo, extraDerecha = '') => {
+        asegurarEspacio(14);
+        y += 3;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(titulo.toUpperCase(), margin, y);
+
+        if (extraDerecha) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(extraDerecha, pageWidth - margin, y, { align: 'right' });
+        }
+
+        y += 1.8;
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.3);
+        doc.line(margin, y, pageWidth - margin, y);
+        y += 4.5;
+      };
+
+      const dibujarParrafo = (texto, fontSize = 9, color = [71, 85, 105], style = 'normal') => {
+        if (!texto) return;
+        doc.setFont('helvetica', style);
+        doc.setFontSize(fontSize);
+        doc.setTextColor(...color);
+        const lineas = doc.splitTextToSize(String(texto), contentWidth);
+        const lineHeight = fontSize * 0.43;
+
+        lineas.forEach((linea) => {
+          asegurarEspacio(lineHeight + 1);
+          doc.text(linea, margin, y);
+          y += lineHeight;
+        });
+      };
+
+      // --- ENCABEZADO ---
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(17);
+      doc.setTextColor(15, 23, 42);
+      const nombreLineas = doc.splitTextToSize(
+        perfil?.nombre_completo || 'Nombre Completo',
+        contentWidth
+      );
+      nombreLineas.forEach((linea) => {
+        doc.text(linea, margin, y);
+        y += 6.5;
+      });
+
+      const datosContacto = [perfil?.correo, perfil?.telefono, perfil?.ubicacion].filter(Boolean);
+      if (datosContacto.length > 0) {
+        dibujarParrafo(datosContacto.join('  |  '), 8.8, [71, 85, 105]);
+      }
+
+      const enlaces = [perfil?.github, perfil?.linkedin]
+        .filter(Boolean)
+        .map((url) => url.replace(/^https?:\/\//, ''));
+      if (enlaces.length > 0) {
+        dibujarParrafo(enlaces.join('  |  '), 8.5, [29, 78, 216]);
+      }
+
+      y += 1.5;
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.6);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 4;
+
+      // --- PERFIL PROFESIONAL ---
+      if (perfil?.resumen) {
+        dibujarTituloSeccion('Perfil Profesional');
+        dibujarParrafo(perfil.resumen, 9, [51, 65, 85]);
+        y += 1.5;
+      }
+
+      // --- FORMACIÓN ACADÉMICA ---
+      if (academica.length > 0) {
+        dibujarTituloSeccion('Formación Académica');
+        academica.forEach((item) => {
+          asegurarEspacio(12);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.5);
+          doc.setTextColor(15, 23, 42);
+          doc.text(item.titulo || '', margin, y);
+
+          if (item.fecha_obtencion) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text(item.fecha_obtencion, pageWidth - margin, y, { align: 'right' });
+          }
+          y += 4.2;
+
+          const subtitulo = `${item.institucion || ''}${
+            item.horas > 0 ? `  |  Promedio: ${item.horas}` : ''
+          }`;
+          dibujarParrafo(subtitulo, 8.8, [71, 85, 105]);
+          y += 2;
+        });
+      }
+
+      // --- EXPERIENCIA LABORAL ---
+      if (laboral.length > 0) {
+        dibujarTituloSeccion('Experiencia Laboral');
+        laboral.forEach((item) => {
+          asegurarEspacio(15);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.5);
+          doc.setTextColor(15, 23, 42);
+          doc.text(item.titulo || '', margin, y);
+
+          if (item.fecha_obtencion) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text(item.fecha_obtencion, pageWidth - margin, y, { align: 'right' });
+          }
+          y += 4.2;
+
+          dibujarParrafo(
+            `${item.institucion || ''}${item.categoria ? ` (${item.categoria})` : ''}`,
+            8.8,
+            [51, 65, 85],
+            'bold'
+          );
+          if (item.descripcion) {
+            dibujarParrafo(item.descripcion, 8.8, [71, 85, 105]);
+          }
+          y += 2.2;
+        });
+      }
+
+      // --- PROYECTOS Y PRÁCTICAS ---
+      if (proyectos.length > 0) {
+        dibujarTituloSeccion('Proyectos y Prácticas');
+        proyectos.forEach((item) => {
+          asegurarEspacio(15);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.5);
+          doc.setTextColor(15, 23, 42);
+          doc.text(item.titulo || '', margin, y);
+
+          if (item.fecha_obtencion) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text(item.fecha_obtencion, pageWidth - margin, y, { align: 'right' });
+          }
+          y += 4.2;
+
+          if (item.tecnologias || item.institucion) {
+            dibujarParrafo(item.tecnologias || item.institucion, 8.5, [29, 78, 216], 'bold');
+          }
+          if (item.descripcion) {
+            dibujarParrafo(item.descripcion, 8.8, [71, 85, 105]);
+          }
+          y += 2.2;
+        });
+      }
+
+      // --- CURSOS Y CERTIFICACIONES ---
+      if (extraordinaria.length > 0) {
+        dibujarTituloSeccion('Cursos y Certificaciones', `${totalHoras} hrs acumuladas`);
+        extraordinaria.forEach((item) => {
+          asegurarEspacio(11);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9.2);
+          doc.setTextColor(15, 23, 42);
+          doc.text(item.titulo || '', margin, y);
+
+          const derecha = `${item.fecha_obtencion || ''} (${item.horas || 0}h)`;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.3);
+          doc.setTextColor(100, 116, 139);
+          doc.text(derecha, pageWidth - margin, y, { align: 'right' });
+          y += 4;
+
+          dibujarParrafo(
+            `${item.institucion || ''}${item.categoria ? `  |  ${item.categoria}` : ''}`,
+            8.5,
+            [100, 116, 139]
+          );
+          y += 1.8;
+        });
+      }
+
+      // --- HABILIDADES ---
+      if (habilidades.length > 0) {
+        dibujarTituloSeccion('Habilidades');
+        const listaHabilidades = habilidades
+          .map((h) => `${h.titulo}${h.institucion ? ` (${h.institucion})` : ''}`)
+          .join('   |   ');
+        dibujarParrafo(listaHabilidades, 8.8, [30, 41, 59]);
+        y += 2;
+      }
+
+      // --- ORGANIZACIONES ---
+      if (perfil?.organizaciones?.length > 0) {
+        dibujarTituloSeccion('Comunidades y Organizaciones');
+        dibujarParrafo(perfil.organizaciones.join('   |   '), 8.8, [71, 85, 105]);
+      }
+
+      // Nombre de archivo limpio sin acentos ni espacios
+      const nombreBase = (perfil?.nombre_completo || 'Curriculum_Vitae')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const nombreArchivo = `CV_${nombreBase}.pdf`;
+
+      if (Capacitor.isNativePlatform()) {
+        const base64Data = doc.output('datauristring').split(',')[1];
+        const archivoGuardado = await Filesystem.writeFile({
+          path: nombreArchivo,
+          data: base64Data,
+          directory: Directory.Cache,
+        });
+
+        await Share.share({
+          title: 'Currículum Vitae',
+          text: 'Currículum Vitae generado desde Portal de Evidencias',
+          url: archivoGuardado.uri,
+          dialogTitle: 'Abrir o guardar CV en PDF',
+        });
+      } else {
+        doc.save(nombreArchivo);
+      }
+    } catch (err) {
+      const msg = (err?.message || '').toLowerCase();
+      if (!msg.includes('cancel')) {
+        console.error('Error generando PDF:', err);
+        alert('No se pudo generar el archivo PDF. Intenta de nuevo.');
+      }
+    } finally {
+      setGenerando(false);
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col bg-white overflow-y-auto">
-      {/* Barra superior (oculta al imprimir) */}
+      {/* Barra superior */}
       <div className="no-print sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-5 py-3.5 flex items-center justify-between">
         <button
           type="button"
@@ -26,15 +293,16 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
 
         <button
           type="button"
-          onClick={() => window.print()}
-          className="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+          onClick={generarPDF}
+          disabled={generando}
+          className="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
         >
-          <Printer className="w-3.5 h-3.5" />
-          <span>Imprimir / PDF</span>
+          <Download className="w-3.5 h-3.5" />
+          <span>{generando ? 'Generando...' : 'Descargar / Compartir PDF'}</span>
         </button>
       </div>
 
-      {/* Documento CV */}
+      {/* Vista previa en pantalla */}
       <div className="p-6 space-y-5 text-slate-800">
         {/* Encabezado */}
         <header className="border-b-2 border-slate-900 pb-4">
