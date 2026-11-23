@@ -1,0 +1,345 @@
+import { useState } from 'react';
+import {
+  ArrowLeft,
+  MoreHorizontal,
+  Briefcase,
+  ChevronRight,
+  Plus,
+  X,
+  Upload,
+  Trash2,
+  FileText,
+  Pencil,
+} from 'lucide-react';
+
+const MODALIDADES = ['Todos', 'Tiempo completo', 'Medio tiempo', 'Freelance', 'Servicio Social'];
+
+const FORM_INICIAL = {
+  categoria: 'Medio tiempo',
+  titulo: '',
+  institucion: '',
+  fecha_obtencion: '',
+  descripcion: '',
+  archivo: null,
+};
+
+export default function ExperienciaLaboral({
+  experiencias = [],
+  onOpenDrawer,
+  onAgregar,
+  onEditar,
+  onEliminar,
+}) {
+  const [filtro, setFiltro] = useState('Todos');
+  const [modalNuevo, setModalNuevo] = useState(false);
+  const [editandoId, setEditandoId] = useState(null);
+  const [detalle, setDetalle] = useState(null);
+  const [guardando, setGuardando] = useState(false);
+  const [errorModal, setErrorModal] = useState('');
+  const [form, setForm] = useState(FORM_INICIAL);
+
+  const filtrados =
+    filtro === 'Todos'
+      ? experiencias
+      : experiencias.filter((e) => e.categoria === filtro);
+
+  const abrirNuevo = () => {
+    setEditandoId(null);
+    setForm(FORM_INICIAL);
+    setErrorModal('');
+    setModalNuevo(true);
+  };
+
+  const abrirEdicion = (item) => {
+    setEditandoId(item.id);
+    setForm({
+      categoria: item.categoria || 'Medio tiempo',
+      titulo: item.titulo || '',
+      institucion: item.institucion || '',
+      fecha_obtencion: item.fecha_obtencion || '',
+      descripcion: item.descripcion || '',
+      archivo: null,
+    });
+    setDetalle(null);
+    setErrorModal('');
+    setModalNuevo(true);
+  };
+
+  const handleGuardar = async (e) => {
+    e.preventDefault();
+    setErrorModal('');
+    setGuardando(true);
+    try {
+      const payload = {
+        seccion: 'laboral',
+        categoria: form.categoria,
+        titulo: form.titulo,
+        institucion: form.institucion,
+        fecha_obtencion: form.fecha_obtencion,
+        horas: 0,
+        descripcion: form.descripcion,
+      };
+
+      if (editandoId) {
+        await onEditar(editandoId, payload, form.archivo);
+      } else {
+        await onAgregar(payload, form.archivo);
+      }
+
+      setForm(FORM_INICIAL);
+      setEditandoId(null);
+      setModalNuevo(false);
+    } catch (err) {
+      setErrorModal(err.message || 'Ocurrió un error al guardar la experiencia.');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div className="flex-1 flex flex-col px-5 pt-6 pb-6 bg-[#F8FAFC] relative overflow-y-auto">
+      <div className="flex items-center justify-between mb-5">
+        <button
+          type="button"
+          onClick={onOpenDrawer}
+          className="flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Mi trayectoria</span>
+        </button>
+        <button onClick={onOpenDrawer} className="text-slate-600 p-1 cursor-pointer">
+          <MoreHorizontal className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div className="mb-4">
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Experiencia Laboral</h1>
+        <p className="text-xs text-slate-500 mt-1">Puestos desempeñados, funciones y logros.</p>
+      </div>
+
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4">
+        {MODALIDADES.map((mod) => (
+          <button
+            key={mod}
+            type="button"
+            onClick={() => setFiltro(mod)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
+              filtro === mod
+                ? 'bg-blue-700 text-white'
+                : 'bg-slate-200/70 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            {mod}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-2 mb-3">
+        <h2 className="text-sm font-bold text-slate-900">Trayectoria profesional</h2>
+        <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-bold">
+          {filtrados.length}
+        </span>
+      </div>
+
+      <div className="space-y-3">
+        {filtrados.length === 0 ? (
+          <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center">
+            <p className="text-xs text-slate-500">Sin experiencias registradas en esta modalidad.</p>
+          </div>
+        ) : (
+          filtrados.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => setDetalle(item)}
+              className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs flex items-center gap-3.5 hover:border-blue-200 transition cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <Briefcase className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-xs font-bold text-slate-900 truncate">{item.titulo}</h3>
+                <p className="text-[11px] text-slate-600 truncate mt-0.5">{item.institucion}</p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  {item.fecha_obtencion} &nbsp;•&nbsp; {item.categoria}
+                </p>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+            </div>
+          ))
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={abrirNuevo}
+        className="absolute bottom-6 right-5 w-12 h-12 bg-blue-700 hover:bg-blue-800 text-white rounded-2xl shadow-lg flex items-center justify-center transition cursor-pointer"
+      >
+        <Plus className="w-6 h-6" />
+      </button>
+
+      {detalle && (
+        <div className="absolute inset-0 z-50 bg-slate-900/50 flex items-end justify-center">
+          <div className="w-full bg-white rounded-t-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-semibold text-emerald-700">{detalle.categoria}</span>
+                <h3 className="text-base font-bold text-slate-900 mt-0.5">{detalle.titulo}</h3>
+                <p className="text-xs text-slate-500">{detalle.institucion} • {detalle.fecha_obtencion}</p>
+              </div>
+              <button onClick={() => setDetalle(null)} className="text-slate-400 p-1 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {detalle.descripcion && (
+              <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl leading-relaxed">
+                {detalle.descripcion}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {detalle.archivo_url && (
+                <button
+                  type="button"
+                  onClick={() => window.open(detalle.archivo_url, '_blank')}
+                  className="flex-1 h-10 bg-blue-50 text-blue-700 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>Constancia</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => abrirEdicion(detalle)}
+                className="flex-1 h-10 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Editar</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await onEliminar(detalle.id);
+                  setDetalle(null);
+                }}
+                className="px-3.5 h-10 bg-red-50 text-red-600 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                title="Eliminar"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modalNuevo && (
+        <div className="absolute inset-0 z-50 bg-slate-900/50 flex items-end justify-center">
+          <div className="w-full bg-white rounded-t-3xl p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-bold text-slate-900">
+                {editandoId ? 'Editar experiencia laboral' : 'Nueva experiencia laboral'}
+              </h3>
+              <button onClick={() => setModalNuevo(false)} className="text-slate-400 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {errorModal && (
+              <div className="mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-600">
+                {errorModal}
+              </div>
+            )}
+
+            <form onSubmit={handleGuardar} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Puesto o cargo</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Desarrollador Backend Junior"
+                  value={form.titulo}
+                  onChange={(e) => setForm({ ...form, titulo: e.target.value })}
+                  className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Empresa / Organización</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Empresa o negocio"
+                  value={form.institucion}
+                  onChange={(e) => setForm({ ...form, institucion: e.target.value })}
+                  className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Modalidad</label>
+                  <select
+                    value={form.categoria}
+                    onChange={(e) => setForm({ ...form, categoria: e.target.value })}
+                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  >
+                    {MODALIDADES.filter((m) => m !== 'Todos').map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Periodo</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej. Ene 2025 - Actualidad"
+                    value={form.fecha_obtencion}
+                    onChange={(e) => setForm({ ...form, fecha_obtencion: e.target.value })}
+                    className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Actividades principales</label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe tus responsabilidades o logros..."
+                  value={form.descripcion}
+                  onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
+                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Carta o comprobante (opcional)</label>
+                <label className="w-full h-10 px-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
+                  <Upload className="w-4 h-4 text-blue-600" />
+                  <span className="truncate">
+                    {form.archivo
+                      ? form.archivo.name
+                      : editandoId
+                      ? 'Reemplazar archivo actual (opcional)...'
+                      : 'Seleccionar archivo...'}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".pdf,image/*"
+                    onChange={(e) => setForm({ ...form, archivo: e.target.files?.[0] || null })}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <button
+                type="submit"
+                disabled={guardando}
+                className="w-full h-11 bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs rounded-xl cursor-pointer"
+              >
+                {guardando
+                  ? 'Guardando...'
+                  : editandoId
+                  ? 'Actualizar experiencia'
+                  : 'Guardar experiencia'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
