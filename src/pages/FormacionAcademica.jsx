@@ -26,6 +26,16 @@ const FORM_INICIAL = {
   archivo: null,
 };
 
+const obtenerPromedioTexto = (item) => {
+  if (item?.descripcion && String(item.descripcion).trim()) {
+    return String(item.descripcion).trim();
+  }
+  if (Number(item?.horas) > 0) {
+    return String(item.horas);
+  }
+  return '';
+};
+
 export default function FormacionAcademica({
   registros = [],
   onBack,
@@ -76,7 +86,7 @@ export default function FormacionAcademica({
       institucion: item.institucion || '',
       fecha_obtencion: periodo,
       estatus,
-      promedio: Number(item.horas) > 0 ? String(item.horas) : '',
+      promedio: obtenerPromedioTexto(item),
       archivo: null,
     });
     setDetalle(null);
@@ -103,10 +113,20 @@ export default function FormacionAcademica({
     const titulo = form.titulo.trim();
     const institucion = form.institucion.trim();
     const periodo = form.fecha_obtencion.trim();
+    const promedioTexto = String(form.promedio ?? '').trim();
 
     if (!titulo || !institucion || !periodo) {
       setErrorModal('Completa la carrera, institución y periodo.');
       return;
+    }
+
+    let promedioNumerico = 0;
+    if (promedioTexto !== '') {
+      promedioNumerico = Number(promedioTexto);
+      if (!Number.isFinite(promedioNumerico) || promedioNumerico < 0 || promedioNumerico > 100) {
+        setErrorModal('Ingresa un promedio válido entre 0 y 100.');
+        return;
+      }
     }
 
     setGuardando(true);
@@ -117,7 +137,8 @@ export default function FormacionAcademica({
         titulo,
         institucion,
         fecha_obtencion: `${periodo} • ${form.estatus}`,
-        horas: Number(form.promedio || 0),
+        horas: promedioNumerico > 0 ? Math.round(promedioNumerico) : 0,
+        descripcion: promedioNumerico > 0 ? String(promedioNumerico) : '',
       };
 
       if (editandoId) {
@@ -150,6 +171,8 @@ export default function FormacionAcademica({
       setEliminando(false);
     }
   };
+
+  const promedioDetalle = detalle ? obtenerPromedioTexto(detalle) : '';
 
   return (
     <div className="flex-1 flex flex-col bg-[#F8FAFC] relative overflow-hidden">
@@ -265,8 +288,8 @@ export default function FormacionAcademica({
             </div>
             <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-600 space-y-1">
               <p><strong>Periodo / Estatus:</strong> {detalle.fecha_obtencion}</p>
-              {Number(detalle.horas) > 0 && (
-                <p><strong>Promedio / Puntaje:</strong> {detalle.horas}</p>
+              {promedioDetalle && (
+                <p><strong>Promedio / Puntaje:</strong> {promedioDetalle}</p>
               )}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -392,7 +415,7 @@ export default function FormacionAcademica({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Promedio (opcional)</label>
                   <input
                     type="number"
-                    step="0.1"
+                    step="0.01"
                     min="0"
                     max="100"
                     placeholder="Ej. 9.5"
