@@ -11,6 +11,7 @@ import ExperienciaLaboral from './pages/ExperienciaLaboral';
 import ProyectosPracticas from './pages/ProyectosPracticas';
 import Habilidades from './pages/Habilidades';
 import DrawerMenu from './components/DrawerMenu';
+import { useTema } from './hooks/useTema';
 import { supabase } from './lib/supabase';
 import {
   obtenerPerfil,
@@ -78,6 +79,7 @@ const limpiarCacheUsuario = (userId) => {
 };
 
 export default function App() {
+  const { tema, alternarTema } = useTema();
   const [verificandoSesion, setVerificandoSesion] = useState(true);
   const [recuperandoContrasena, setRecuperandoContrasena] = useState(esUrlRecuperacion);
   const [vista, setVista] = useState('dashboard');
@@ -300,6 +302,8 @@ export default function App() {
         ) : !usuario || recuperandoContrasena ? (
           <Login
             modoRecuperacion={recuperandoContrasena}
+            tema={tema}
+            onAlternarTema={alternarTema}
             onSuccess={async (user) => {
               setVerificandoSesion(true);
               setRecuperandoContrasena(false);
@@ -424,6 +428,8 @@ export default function App() {
               abierto={drawerAbierto}
               perfil={perfil}
               vistaActiva={vista}
+              tema={tema}
+              onAlternarTema={alternarTema}
               onClose={() => setDrawerAbierto(false)}
               onNavigate={navegarA}
               onLogout={handleCerrarSesion}
