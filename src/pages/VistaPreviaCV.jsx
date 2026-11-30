@@ -11,6 +11,16 @@ const normalizarUrlExterna = (url = '') => {
   return /^https?:\/\//i.test(limpia) ? limpia : `https://${limpia}`;
 };
 
+const obtenerPromedioAcademico = (item) => {
+  if (item?.descripcion && String(item.descripcion).trim()) {
+    return String(item.descripcion).trim();
+  }
+  if (Number(item?.horas) > 0) {
+    return String(item.horas);
+  }
+  return '';
+};
+
 export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
   const [generando, setGenerando] = useState(false);
 
@@ -152,8 +162,9 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         dibujarTituloSeccion('Formación Académica');
         academica.forEach((item) => {
           dibujarEncabezadoItem(item.titulo, item.fecha_obtencion || '', 9.5);
+          const promedioTexto = obtenerPromedioAcademico(item);
           const subtitulo = `${item.institucion || ''}${
-            Number(item.horas) > 0 ? `  |  Promedio: ${item.horas}` : ''
+            promedioTexto ? `  |  Promedio: ${promedioTexto}` : ''
           }`;
           dibujarParrafo(subtitulo, 8.8, [71, 85, 105]);
           y += 2;
@@ -229,7 +240,6 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         dibujarParrafo(perfil.organizaciones.join('   |   '), 8.8, [71, 85, 105]);
       }
 
-      // Nombre de archivo limpio sin acentos ni espacios
       const nombreBase =
         (perfil?.nombre_completo || 'Curriculum_Vitae')
           .normalize('NFD')
@@ -270,7 +280,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
   return (
     <div className="flex-1 flex flex-col bg-white overflow-y-auto">
       {/* Barra superior */}
-      <div className="no-print sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-5 py-3.5 flex items-center justify-between">
+      <div className="no-print sticky top-0 z-20 bg-white border-b border-slate-100 px-5 py-3.5 flex items-center justify-between">
         <button
           type="button"
           onClick={onBack}
@@ -291,8 +301,8 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         </button>
       </div>
 
-      {/* Vista previa en pantalla */}
-      <div className="p-6 space-y-5 text-slate-800">
+      {/* Vista previa en pantalla (siempre estilo hoja blanca) */}
+      <div id="cv-imprimible" className="p-6 space-y-5 bg-white text-slate-800">
         {/* Encabezado */}
         <header className="border-b-2 border-slate-900 pb-4">
           <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
@@ -365,18 +375,21 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
               Formación Académica
             </h2>
             <div className="space-y-2.5">
-              {academica.map((item) => (
-                <div key={item.id}>
-                  <div className="flex justify-between items-baseline gap-2">
-                    <h3 className="text-xs font-bold text-slate-900">{item.titulo}</h3>
-                    <span className="text-[10px] text-slate-500 shrink-0">{item.fecha_obtencion}</span>
+              {academica.map((item) => {
+                const promedioTexto = obtenerPromedioAcademico(item);
+                return (
+                  <div key={item.id}>
+                    <div className="flex justify-between items-baseline gap-2">
+                      <h3 className="text-xs font-bold text-slate-900">{item.titulo}</h3>
+                      <span className="text-[10px] text-slate-500 shrink-0">{item.fecha_obtencion}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600">
+                      {item.institucion}
+                      {promedioTexto ? ` • Promedio: ${promedioTexto}` : ''}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-slate-600">
-                    {item.institucion}
-                    {Number(item.horas) > 0 ? ` • Promedio: ${item.horas}` : ''}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
