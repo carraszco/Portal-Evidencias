@@ -11,6 +11,7 @@ import {
   FileText,
   Pencil,
 } from 'lucide-react';
+import ModalConfirmacion from '../components/ModalConfirmacion';
 import { abrirUrlExterna, validarArchivoAdjunto } from '../utils/archivosYEnlaces';
 
 const MODALIDADES = ['Todos', 'Tiempo completo', 'Medio tiempo', 'Freelance', 'Servicio Social'];
@@ -36,6 +37,8 @@ export default function ExperienciaLaboral({
   const [modalNuevo, setModalNuevo] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
   const [detalle, setDetalle] = useState(null);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const [errorDetalle, setErrorDetalle] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [eliminando, setEliminando] = useState(false);
   const [errorModal, setErrorModal] = useState('');
@@ -64,6 +67,7 @@ export default function ExperienciaLaboral({
       archivo: null,
     });
     setDetalle(null);
+    setErrorDetalle('');
     setErrorModal('');
     setModalNuevo(true);
   };
@@ -121,16 +125,18 @@ export default function ExperienciaLaboral({
     }
   };
 
-  const handleEliminarRegistro = async (id) => {
-    if (eliminando) return;
-    if (!window.confirm('¿Seguro que deseas eliminar esta experiencia laboral?')) return;
+  const confirmarBorrado = async () => {
+    if (!detalle || eliminando) return;
 
     setEliminando(true);
+    setErrorDetalle('');
     try {
-      await onEliminar(id);
+      await onEliminar(detalle.id);
+      setConfirmarEliminar(false);
       setDetalle(null);
     } catch (err) {
-      alert(err.message || 'No se pudo eliminar la experiencia.');
+      setConfirmarEliminar(false);
+      setErrorDetalle(err.message || 'No se pudo eliminar la experiencia.');
     } finally {
       setEliminando(false);
     }
@@ -196,7 +202,10 @@ export default function ExperienciaLaboral({
             filtrados.map((item) => (
               <div
                 key={item.id}
-                onClick={() => setDetalle(item)}
+                onClick={() => {
+                  setErrorDetalle('');
+                  setDetalle(item);
+                }}
                 className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs flex items-center gap-3.5 hover:border-blue-200 transition cursor-pointer"
               >
                 <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
@@ -235,12 +244,22 @@ export default function ExperienciaLaboral({
               </div>
               <button
                 type="button"
-                onClick={() => setDetalle(null)}
+                onClick={() => {
+                  setDetalle(null);
+                  setErrorDetalle('');
+                }}
                 className="text-slate-400 p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {errorDetalle && (
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-600">
+                {errorDetalle}
+              </div>
+            )}
+
             {detalle.descripcion && (
               <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl leading-relaxed">
                 {detalle.descripcion}
@@ -268,7 +287,10 @@ export default function ExperienciaLaboral({
               <button
                 type="button"
                 disabled={eliminando}
-                onClick={() => handleEliminarRegistro(detalle.id)}
+                onClick={() => {
+                  setErrorDetalle('');
+                  setConfirmarEliminar(true);
+                }}
                 className="px-3.5 h-10 bg-red-50 text-red-600 disabled:opacity-50 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 title="Eliminar"
               >
@@ -393,6 +415,15 @@ export default function ExperienciaLaboral({
           </div>
         </div>
       )}
+
+      <ModalConfirmacion
+        abierto={confirmarEliminar}
+        titulo="¿Eliminar experiencia laboral?"
+        mensaje={`Se eliminará "${detalle?.titulo || 'esta experiencia'}" de forma permanente, junto con su comprobante adjunto si existe.`}
+        cargando={eliminando}
+        onConfirmar={confirmarBorrado}
+        onCancelar={() => setConfirmarEliminar(false)}
+      />
     </div>
   );
 }

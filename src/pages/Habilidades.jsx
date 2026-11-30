@@ -8,6 +8,7 @@ import {
   Trash2,
   Pencil,
 } from 'lucide-react';
+import ModalConfirmacion from '../components/ModalConfirmacion';
 
 const GRUPOS = ['Todas', 'Técnicas', 'Blandas', 'Idiomas'];
 
@@ -44,9 +45,11 @@ export default function Habilidades({
   const [filtro, setFiltro] = useState('Todas');
   const [modalNuevo, setModalNuevo] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
+  const [habilidadAEliminar, setHabilidadAEliminar] = useState(null);
   const [guardando, setGuardando] = useState(false);
-  const [eliminandoId, setEliminandoId] = useState(null);
+  const [eliminando, setEliminando] = useState(false);
   const [errorModal, setErrorModal] = useState('');
+  const [errorLista, setErrorLista] = useState('');
   const [form, setForm] = useState(FORM_INICIAL);
 
   const filtradas =
@@ -113,17 +116,19 @@ export default function Habilidades({
     }
   };
 
-  const handleEliminarHabilidad = async (id) => {
-    if (eliminandoId) return;
-    if (!window.confirm('¿Seguro que deseas eliminar esta habilidad?')) return;
+  const confirmarBorrado = async () => {
+    if (!habilidadAEliminar || eliminando) return;
 
-    setEliminandoId(id);
+    setEliminando(true);
+    setErrorLista('');
     try {
-      await onEliminar(id);
+      await onEliminar(habilidadAEliminar.id);
+      setHabilidadAEliminar(null);
     } catch (err) {
-      alert(err.message || 'No se pudo eliminar la habilidad.');
+      setHabilidadAEliminar(null);
+      setErrorLista(err.message || 'No se pudo eliminar la habilidad.');
     } finally {
-      setEliminandoId(null);
+      setEliminando(false);
     }
   };
 
@@ -173,6 +178,12 @@ export default function Habilidades({
           ))}
         </div>
 
+        {errorLista && (
+          <div className="mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-600">
+            {errorLista}
+          </div>
+        )}
+
         <div className="space-y-2.5">
           {filtradas.length === 0 ? (
             <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center">
@@ -209,8 +220,11 @@ export default function Habilidades({
                       </button>
                       <button
                         type="button"
-                        disabled={eliminandoId === item.id}
-                        onClick={() => handleEliminarHabilidad(item.id)}
+                        disabled={eliminando}
+                        onClick={() => {
+                          setErrorLista('');
+                          setHabilidadAEliminar(item);
+                        }}
                         className="text-slate-300 hover:text-red-500 disabled:opacity-40 p-1 cursor-pointer"
                         title="Eliminar habilidad"
                       >
@@ -339,6 +353,15 @@ export default function Habilidades({
           </div>
         </div>
       )}
+
+      <ModalConfirmacion
+        abierto={Boolean(habilidadAEliminar)}
+        titulo="¿Eliminar habilidad?"
+        mensaje={`Se eliminará "${habilidadAEliminar?.titulo || 'esta habilidad'}" de tu perfil de forma permanente.`}
+        cargando={eliminando}
+        onConfirmar={confirmarBorrado}
+        onCancelar={() => setHabilidadAEliminar(null)}
+      />
     </div>
   );
 }

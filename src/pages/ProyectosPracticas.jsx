@@ -11,6 +11,7 @@ import {
   FileText,
   Pencil,
 } from 'lucide-react';
+import ModalConfirmacion from '../components/ModalConfirmacion';
 import {
   abrirUrlExterna,
   normalizarUrlExterna,
@@ -42,6 +43,8 @@ export default function ProyectosPracticas({
   const [modalNuevo, setModalNuevo] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
   const [detalle, setDetalle] = useState(null);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const [errorDetalle, setErrorDetalle] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [eliminando, setEliminando] = useState(false);
   const [errorModal, setErrorModal] = useState('');
@@ -72,6 +75,7 @@ export default function ProyectosPracticas({
       archivo: null,
     });
     setDetalle(null);
+    setErrorDetalle('');
     setErrorModal('');
     setModalNuevo(true);
   };
@@ -131,16 +135,18 @@ export default function ProyectosPracticas({
     }
   };
 
-  const handleEliminarRegistro = async (id) => {
-    if (eliminando) return;
-    if (!window.confirm('¿Seguro que deseas eliminar este proyecto?')) return;
+  const confirmarBorrado = async () => {
+    if (!detalle || eliminando) return;
 
     setEliminando(true);
+    setErrorDetalle('');
     try {
-      await onEliminar(id);
+      await onEliminar(detalle.id);
+      setConfirmarEliminar(false);
       setDetalle(null);
     } catch (err) {
-      alert(err.message || 'No se pudo eliminar el proyecto.');
+      setConfirmarEliminar(false);
+      setErrorDetalle(err.message || 'No se pudo eliminar el proyecto.');
     } finally {
       setEliminando(false);
     }
@@ -207,7 +213,10 @@ export default function ProyectosPracticas({
               return (
                 <div
                   key={item.id}
-                  onClick={() => setDetalle(item)}
+                  onClick={() => {
+                    setErrorDetalle('');
+                    setDetalle(item);
+                  }}
                   className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs hover:border-blue-200 transition cursor-pointer"
                 >
                   <div className="flex items-start gap-3">
@@ -260,12 +269,22 @@ export default function ProyectosPracticas({
               </div>
               <button
                 type="button"
-                onClick={() => setDetalle(null)}
+                onClick={() => {
+                  setDetalle(null);
+                  setErrorDetalle('');
+                }}
                 className="text-slate-400 p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {errorDetalle && (
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-600">
+                {errorDetalle}
+              </div>
+            )}
+
             {detalle.descripcion && (
               <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl leading-relaxed">
                 {detalle.descripcion}
@@ -303,7 +322,10 @@ export default function ProyectosPracticas({
               <button
                 type="button"
                 disabled={eliminando}
-                onClick={() => handleEliminarRegistro(detalle.id)}
+                onClick={() => {
+                  setErrorDetalle('');
+                  setConfirmarEliminar(true);
+                }}
                 className="px-3.5 h-10 bg-red-50 text-red-600 disabled:opacity-50 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 title="Eliminar"
               >
@@ -438,6 +460,15 @@ export default function ProyectosPracticas({
           </div>
         </div>
       )}
+
+      <ModalConfirmacion
+        abierto={confirmarEliminar}
+        titulo="¿Eliminar proyecto?"
+        mensaje={`Se eliminará "${detalle?.titulo || 'este proyecto'}" de forma permanente, junto con su documento adjunto si existe.`}
+        cargando={eliminando}
+        onConfirmar={confirmarBorrado}
+        onCancelar={() => setConfirmarEliminar(false)}
+      />
     </div>
   );
 }

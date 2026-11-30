@@ -17,6 +17,7 @@ import {
   FileText,
   Pencil,
 } from 'lucide-react';
+import ModalConfirmacion from '../components/ModalConfirmacion';
 import { abrirUrlExterna, validarArchivoAdjunto } from '../utils/archivosYEnlaces';
 
 const CATEGORIAS = ['Cursos', 'Congresos', 'Conferencias', 'Certificados', 'Otro'];
@@ -51,6 +52,8 @@ export default function FormacionExtraordinaria({
   const [modalAbierto, setModalAbierto] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
   const [detalle, setDetalle] = useState(null);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const [errorDetalle, setErrorDetalle] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [eliminando, setEliminando] = useState(false);
   const [errorModal, setErrorModal] = useState('');
@@ -80,6 +83,7 @@ export default function FormacionExtraordinaria({
       archivo: null,
     });
     setDetalle(null);
+    setErrorDetalle('');
     setErrorModal('');
     setModalAbierto(true);
   };
@@ -137,16 +141,18 @@ export default function FormacionExtraordinaria({
     }
   };
 
-  const handleEliminarRegistro = async (id) => {
-    if (eliminando) return;
-    if (!window.confirm('¿Seguro que deseas eliminar esta constancia?')) return;
+  const confirmarBorrado = async () => {
+    if (!detalle || eliminando) return;
 
     setEliminando(true);
+    setErrorDetalle('');
     try {
-      await onEliminarEvidencia(id);
+      await onEliminarEvidencia(detalle.id);
+      setConfirmarEliminar(false);
       setDetalle(null);
     } catch (err) {
-      alert(err.message || 'No se pudo eliminar la evidencia.');
+      setConfirmarEliminar(false);
+      setErrorDetalle(err.message || 'No se pudo eliminar la evidencia.');
     } finally {
       setEliminando(false);
     }
@@ -235,7 +241,10 @@ export default function FormacionExtraordinaria({
               return (
                 <div
                   key={item.id}
-                  onClick={() => setDetalle(item)}
+                  onClick={() => {
+                    setErrorDetalle('');
+                    setDetalle(item);
+                  }}
                   className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs flex items-center gap-3.5 hover:border-blue-200 transition cursor-pointer"
                 >
                   <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
@@ -281,12 +290,22 @@ export default function FormacionExtraordinaria({
               </div>
               <button
                 type="button"
-                onClick={() => setDetalle(null)}
+                onClick={() => {
+                  setDetalle(null);
+                  setErrorDetalle('');
+                }}
                 className="text-slate-400 p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {errorDetalle && (
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-600">
+                {errorDetalle}
+              </div>
+            )}
+
             <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-600">
               <p>
                 <strong>Fecha:</strong> {detalle.fecha_obtencion}
@@ -319,7 +338,10 @@ export default function FormacionExtraordinaria({
               <button
                 type="button"
                 disabled={eliminando}
-                onClick={() => handleEliminarRegistro(detalle.id)}
+                onClick={() => {
+                  setErrorDetalle('');
+                  setConfirmarEliminar(true);
+                }}
                 className="px-3.5 h-10 bg-red-50 text-red-600 disabled:opacity-50 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 title="Eliminar"
               >
@@ -445,6 +467,15 @@ export default function FormacionExtraordinaria({
           </div>
         </div>
       )}
+
+      <ModalConfirmacion
+        abierto={confirmarEliminar}
+        titulo="¿Eliminar constancia?"
+        mensaje={`Se eliminará "${detalle?.titulo || 'esta evidencia'}" de forma permanente, junto con su archivo adjunto si existe.`}
+        cargando={eliminando}
+        onConfirmar={confirmarBorrado}
+        onCancelar={() => setConfirmarEliminar(false)}
+      />
     </div>
   );
 }
