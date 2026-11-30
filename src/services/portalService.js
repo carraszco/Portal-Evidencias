@@ -205,26 +205,33 @@ export async function crearEvidencia(userId, evidencia, archivo = null) {
     enlace = '',
   } = evidencia;
 
-  const { data, error } = await supabase
-    .from('evidencias')
-    .insert({
-      usuario_id: userId,
-      seccion,
-      categoria,
-      titulo: titulo.trim(),
-      institucion: institucion.trim(),
-      fecha_obtencion: fecha_obtencion.trim(),
-      horas: Math.round(Number(horas || 0)),
-      descripcion: descripcion.trim(),
-      tecnologias: tecnologias.trim(),
-      enlace: enlace.trim(),
-      archivo_url,
-    })
-    .select()
-    .single();
+  try {
+    const { data, error } = await supabase
+      .from('evidencias')
+      .insert({
+        usuario_id: userId,
+        seccion,
+        categoria,
+        titulo: titulo.trim(),
+        institucion: institucion.trim(),
+        fecha_obtencion: fecha_obtencion.trim(),
+        horas: Math.round(Number(horas || 0)),
+        descripcion: descripcion.trim(),
+        tecnologias: tecnologias.trim(),
+        enlace: enlace.trim(),
+        archivo_url,
+      })
+      .select()
+      .single();
 
-  if (error) throw error;
-  return data;
+    if (error) throw error;
+    return data;
+  } catch (err) {
+    if (archivo_url) {
+      await eliminarArchivoStorage(archivo_url).catch(() => {});
+    }
+    throw err;
+  }
 }
 
 export async function actualizarEvidencia(
@@ -236,9 +243,11 @@ export async function actualizarEvidencia(
 ) {
   verificarConexion();
   let archivo_url = archivoUrlAnterior;
+  let nuevoArchivoSubido = false;
 
   if (archivo) {
     archivo_url = await subirArchivo(userId, archivo);
+    nuevoArchivoSubido = true;
   }
 
   const {
@@ -252,31 +261,38 @@ export async function actualizarEvidencia(
     enlace = '',
   } = evidencia;
 
-  const { data, error } = await supabase
-    .from('evidencias')
-    .update({
-      categoria,
-      titulo: titulo.trim(),
-      institucion: institucion.trim(),
-      fecha_obtencion: fecha_obtencion.trim(),
-      horas: Math.round(Number(horas || 0)),
-      descripcion: descripcion.trim(),
-      tecnologias: tecnologias.trim(),
-      enlace: enlace.trim(),
-      archivo_url,
-    })
-    .eq('id', evidenciaId)
-    .eq('usuario_id', userId)
-    .select()
-    .single();
+  try {
+    const { data, error } = await supabase
+      .from('evidencias')
+      .update({
+        categoria,
+        titulo: titulo.trim(),
+        institucion: institucion.trim(),
+        fecha_obtencion: fecha_obtencion.trim(),
+        horas: Math.round(Number(horas || 0)),
+        descripcion: descripcion.trim(),
+        tecnologias: tecnologias.trim(),
+        enlace: enlace.trim(),
+        archivo_url,
+      })
+      .eq('id', evidenciaId)
+      .eq('usuario_id', userId)
+      .select()
+      .single();
 
-  if (error) throw error;
+    if (error) throw error;
 
-  if (archivo && archivoUrlAnterior) {
-    await eliminarArchivoStorage(archivoUrlAnterior);
+    if (nuevoArchivoSubido && archivoUrlAnterior) {
+      await eliminarArchivoStorage(archivoUrlAnterior).catch(() => {});
+    }
+
+    return data;
+  } catch (err) {
+    if (nuevoArchivoSubido && archivo_url) {
+      await eliminarArchivoStorage(archivo_url).catch(() => {});
+    }
+    throw err;
   }
-
-  return data;
 }
 
 export async function eliminarEvidencia(userId, evidenciaId, archivoUrl = '') {
@@ -290,5 +306,5 @@ export async function eliminarEvidencia(userId, evidenciaId, archivoUrl = '') {
 
   if (error) throw error;
 
-  await eliminarArchivoStorage(archivoUrl);
+  await eliminarArchivoStorage(archivoUrl).catch(() => {});
 }
