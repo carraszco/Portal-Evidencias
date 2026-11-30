@@ -5,6 +5,12 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
+const normalizarUrlExterna = (url = '') => {
+  const limpia = url.trim();
+  if (!limpia) return '';
+  return /^https?:\/\//i.test(limpia) ? limpia : `https://${limpia}`;
+};
+
 export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
   const [generando, setGenerando] = useState(false);
 
@@ -62,6 +68,32 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         y += 4.5;
       };
 
+      const dibujarEncabezadoItem = (titulo, textoDerecha = '', fontSize = 9.5) => {
+        asegurarEspacio(12);
+        let anchoReservadoDerecha = 0;
+
+        if (textoDerecha) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(textoDerecha, pageWidth - margin, y, { align: 'right' });
+          anchoReservadoDerecha = doc.getTextWidth(textoDerecha) + 6;
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(fontSize);
+        doc.setTextColor(15, 23, 42);
+        const anchoDisponible = Math.max(contentWidth - anchoReservadoDerecha, 60);
+        const lineasTitulo = doc.splitTextToSize(titulo || '', anchoDisponible);
+        const lineHeight = fontSize * 0.43;
+
+        lineasTitulo.forEach((linea) => {
+          asegurarEspacio(lineHeight + 1);
+          doc.text(linea, margin, y);
+          y += lineHeight;
+        });
+      };
+
       const dibujarParrafo = (texto, fontSize = 9, color = [71, 85, 105], style = 'normal') => {
         if (!texto) return;
         doc.setFont('helvetica', style);
@@ -97,7 +129,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
 
       const enlaces = [perfil?.github, perfil?.linkedin]
         .filter(Boolean)
-        .map((url) => url.replace(/^https?:\/\//, ''));
+        .map((url) => url.replace(/^https?:\/\//i, ''));
       if (enlaces.length > 0) {
         dibujarParrafo(enlaces.join('  |  '), 8.5, [29, 78, 216]);
       }
@@ -119,22 +151,9 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       if (academica.length > 0) {
         dibujarTituloSeccion('Formación Académica');
         academica.forEach((item) => {
-          asegurarEspacio(12);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9.5);
-          doc.setTextColor(15, 23, 42);
-          doc.text(item.titulo || '', margin, y);
-
-          if (item.fecha_obtencion) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.5);
-            doc.setTextColor(100, 116, 139);
-            doc.text(item.fecha_obtencion, pageWidth - margin, y, { align: 'right' });
-          }
-          y += 4.2;
-
+          dibujarEncabezadoItem(item.titulo, item.fecha_obtencion || '', 9.5);
           const subtitulo = `${item.institucion || ''}${
-            item.horas > 0 ? `  |  Promedio: ${item.horas}` : ''
+            Number(item.horas) > 0 ? `  |  Promedio: ${item.horas}` : ''
           }`;
           dibujarParrafo(subtitulo, 8.8, [71, 85, 105]);
           y += 2;
@@ -145,20 +164,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       if (laboral.length > 0) {
         dibujarTituloSeccion('Experiencia Laboral');
         laboral.forEach((item) => {
-          asegurarEspacio(15);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9.5);
-          doc.setTextColor(15, 23, 42);
-          doc.text(item.titulo || '', margin, y);
-
-          if (item.fecha_obtencion) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.5);
-            doc.setTextColor(100, 116, 139);
-            doc.text(item.fecha_obtencion, pageWidth - margin, y, { align: 'right' });
-          }
-          y += 4.2;
-
+          dibujarEncabezadoItem(item.titulo, item.fecha_obtencion || '', 9.5);
           dibujarParrafo(
             `${item.institucion || ''}${item.categoria ? ` (${item.categoria})` : ''}`,
             8.8,
@@ -176,20 +182,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       if (proyectos.length > 0) {
         dibujarTituloSeccion('Proyectos y Prácticas');
         proyectos.forEach((item) => {
-          asegurarEspacio(15);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9.5);
-          doc.setTextColor(15, 23, 42);
-          doc.text(item.titulo || '', margin, y);
-
-          if (item.fecha_obtencion) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.5);
-            doc.setTextColor(100, 116, 139);
-            doc.text(item.fecha_obtencion, pageWidth - margin, y, { align: 'right' });
-          }
-          y += 4.2;
-
+          dibujarEncabezadoItem(item.titulo, item.fecha_obtencion || '', 9.5);
           if (item.tecnologias || item.institucion) {
             dibujarParrafo(item.tecnologias || item.institucion, 8.5, [29, 78, 216], 'bold');
           }
@@ -202,20 +195,14 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
 
       // --- CURSOS Y CERTIFICACIONES ---
       if (extraordinaria.length > 0) {
-        dibujarTituloSeccion('Cursos y Certificaciones', `${totalHoras} hrs acumuladas`);
+        dibujarTituloSeccion(
+          'Cursos y Certificaciones',
+          totalHoras > 0 ? `${totalHoras} hrs acumuladas` : ''
+        );
         extraordinaria.forEach((item) => {
-          asegurarEspacio(11);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(9.2);
-          doc.setTextColor(15, 23, 42);
-          doc.text(item.titulo || '', margin, y);
-
-          const derecha = `${item.fecha_obtencion || ''} (${item.horas || 0}h)`;
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(8.3);
-          doc.setTextColor(100, 116, 139);
-          doc.text(derecha, pageWidth - margin, y, { align: 'right' });
-          y += 4;
+          const horasTexto = Number(item.horas) > 0 ? ` (${item.horas}h)` : '';
+          const derecha = `${item.fecha_obtencion || ''}${horasTexto}`.trim();
+          dibujarEncabezadoItem(item.titulo, derecha, 9.2);
 
           dibujarParrafo(
             `${item.institucion || ''}${item.categoria ? `  |  ${item.categoria}` : ''}`,
@@ -243,11 +230,13 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       }
 
       // Nombre de archivo limpio sin acentos ni espacios
-      const nombreBase = (perfil?.nombre_completo || 'Curriculum_Vitae')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .trim()
-        .replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const nombreBase =
+        (perfil?.nombre_completo || 'Curriculum_Vitae')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .trim()
+          .replace(/[^a-zA-Z0-9_-]+/g, '_')
+          .replace(/^_+|_+$/g, '') || 'Curriculum_Vitae';
       const nombreArchivo = `CV_${nombreBase}.pdf`;
 
       if (Capacitor.isNativePlatform()) {
@@ -335,24 +324,24 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
             <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-blue-700 mt-1.5">
               {perfil?.github && (
                 <a
-                  href={perfil.github}
+                  href={normalizarUrlExterna(perfil.github)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 hover:underline"
                 >
                   <Link2 className="w-3 h-3" />
-                  <span>{perfil.github.replace(/^https?:\/\//, '')}</span>
+                  <span>{perfil.github.replace(/^https?:\/\//i, '')}</span>
                 </a>
               )}
               {perfil?.linkedin && (
                 <a
-                  href={perfil.linkedin}
+                  href={normalizarUrlExterna(perfil.linkedin)}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 hover:underline"
                 >
                   <Link2 className="w-3 h-3" />
-                  <span>{perfil.linkedin.replace(/^https?:\/\//, '')}</span>
+                  <span>{perfil.linkedin.replace(/^https?:\/\//i, '')}</span>
                 </a>
               )}
             </div>
@@ -384,7 +373,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
                   </div>
                   <p className="text-[11px] text-slate-600">
                     {item.institucion}
-                    {item.horas > 0 ? ` • Promedio: ${item.horas}` : ''}
+                    {Number(item.horas) > 0 ? ` • Promedio: ${item.horas}` : ''}
                   </p>
                 </div>
               ))}
@@ -406,7 +395,8 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
                     <span className="text-[10px] text-slate-500 shrink-0">{item.fecha_obtencion}</span>
                   </div>
                   <p className="text-[11px] font-medium text-slate-600">
-                    {item.institucion} ({item.categoria})
+                    {item.institucion}
+                    {item.categoria ? ` (${item.categoria})` : ''}
                   </p>
                   {item.descripcion && (
                     <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
@@ -455,9 +445,11 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
               <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
                 Cursos y Certificaciones
               </h2>
-              <span className="text-[10px] font-semibold text-slate-500">
-                {totalHoras} hrs acumuladas
-              </span>
+              {totalHoras > 0 && (
+                <span className="text-[10px] font-semibold text-slate-500">
+                  {totalHoras} hrs acumuladas
+                </span>
+              )}
             </div>
             <div className="space-y-2">
               {extraordinaria.map((item) => (
@@ -465,11 +457,13 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
                   <div>
                     <p className="text-xs font-semibold text-slate-900">{item.titulo}</p>
                     <p className="text-[10px] text-slate-500">
-                      {item.institucion} • {item.categoria}
+                      {item.institucion}
+                      {item.categoria ? ` • ${item.categoria}` : ''}
                     </p>
                   </div>
                   <span className="text-[10px] text-slate-500 shrink-0">
-                    {item.fecha_obtencion} ({item.horas}h)
+                    {item.fecha_obtencion}
+                    {Number(item.horas) > 0 ? ` (${item.horas}h)` : ''}
                   </span>
                 </div>
               ))}
@@ -489,7 +483,8 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
                   key={h.id}
                   className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 text-[11px] font-medium"
                 >
-                  {h.titulo} ({h.institucion})
+                  {h.titulo}
+                  {h.institucion ? ` (${h.institucion})` : ''}
                 </span>
               ))}
             </div>

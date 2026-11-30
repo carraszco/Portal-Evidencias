@@ -32,27 +32,33 @@ const PERFIL_VACIO = {
   actualizado_en: null,
 };
 
+const esUrlRecuperacion = () => {
+  const hash = window.location.hash || '';
+  const search = window.location.search || '';
+  return hash.includes('type=recovery') || search.includes('type=recovery');
+};
+
 export default function App() {
   const [verificandoSesion, setVerificandoSesion] = useState(true);
-  const [recuperandoContrasena, setRecuperandoContrasena] = useState(() =>
-    window.location.hash.includes('type=recovery')
-  );
+  const [recuperandoContrasena, setRecuperandoContrasena] = useState(esUrlRecuperacion);
   const [vista, setVista] = useState('dashboard');
   const [vistaAnterior, setVistaAnterior] = useState('dashboard');
   const [drawerAbierto, setDrawerAbierto] = useState(false);
   const [usuario, setUsuario] = useState(null);
   const [perfil, setPerfil] = useState(PERFIL_VACIO);
   const [evidencias, setEvidencias] = useState([]);
+  const [errorCarga, setErrorCarga] = useState('');
 
   const cargarDatosUsuario = async (user) => {
-    setUsuario(user);
+    setErrorCarga('');
     try {
       const [perfilDb, evidenciasDb] = await Promise.all([
         obtenerPerfil(user.id),
         obtenerTodasEvidencias(user.id),
       ]);
+
       if (perfilDb) {
-        setPerfil({ ...perfilDb, correo: user.email || perfilDb.correo });
+        setPerfil({ ...perfilDb, correo: user.email || perfilDb.correo || '' });
       } else {
         setPerfil({
           ...PERFIL_VACIO,
@@ -63,6 +69,9 @@ export default function App() {
       setEvidencias(evidenciasDb || []);
     } catch (err) {
       console.error('Error cargando datos de la cuenta:', err);
+      setErrorCarga('No se pudieron sincronizar tus datos. Verifica tu conexión a internet.');
+    } finally {
+      setUsuario(user);
     }
   };
 
@@ -72,26 +81,37 @@ export default function App() {
       return;
     }
 
-    const esEnlaceRecuperacion = window.location.hash.includes('type=recovery');
+    const modoRecovery = esUrlRecuperacion();
 
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session?.user && !esEnlaceRecuperacion) {
-        await cargarDatosUsuario(session.user);
-      }
-      setVerificandoSesion(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session } }) => {
+        if (session?.user && !modoRecovery) {
+          await cargarDatosUsuario(session.user);
+        }
+      })
+      .catch((err) => {
+        console.error('Error verificando sesión:', err);
+      })
+      .finally(() => {
+        setVerificandoSesion(false);
+      });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         setRecuperandoContrasena(true);
         setVerificandoSesion(false);
+      } else if (event === 'USER_UPDATED' && session?.user) {
+        setUsuario(session.user);
       } else if (event === 'SIGNED_OUT') {
         setUsuario(null);
         setPerfil(PERFIL_VACIO);
         setEvidencias([]);
+        setErrorCarga('');
         setRecuperandoContrasena(false);
+        setDrawerAbierto(false);
         setVista('dashboard');
       }
     });
@@ -100,6 +120,7 @@ export default function App() {
   }, []);
 
   const navegarA = (nuevaVista) => {
+    setDrawerAbierto(false);
     if (vista !== 'editar-perfil' && vista !== 'imprimir-cv') {
       setVistaAnterior(vista);
     }
@@ -107,12 +128,19 @@ export default function App() {
   };
 
   const handleCerrarSesion = async () => {
-    await cerrarSesion();
-    setUsuario(null);
-    setPerfil(PERFIL_VACIO);
-    setEvidencias([]);
-    setRecuperandoContrasena(false);
-    setVista('dashboard');
+    try {
+      await cerrarSesion();
+    } catch (err) {
+      console.error('Error al cerrar sesión en servidor:', err);
+    } finally {
+      setUsuario(null);
+      setPerfil(PERFIL_VACIO);
+      setEvidencias([]);
+      setErrorCarga('');
+      setRecuperandoContrasena(false);
+      setDrawerAbierto(false);
+      setVista('dashboard');
+    }
   };
 
   const handleAgregar = async (datos, archivo = null) => {
@@ -139,7 +167,7 @@ export default function App() {
   const handleEliminar = async (id) => {
     if (!usuario) return;
     const objetivo = evidencias.find((item) => item.id === id);
-    await eliminarEvidencia(id, objetivo?.archivo_url || '');
+    await eliminarEvidencia(usuario.id, id, objetivo?.archivo_url || '');
     setEvidencias((prev) => prev.filter((item) => item.id !== id));
   };
 
@@ -157,13 +185,28 @@ export default function App() {
           <Login
             modoRecuperacion={recuperandoContrasena}
             onSuccess={async (user) => {
+              setVerificandoSesion(true);
               setRecuperandoContrasena(false);
               await cargarDatosUsuario(user);
               setVista('dashboard');
+              setVerificandoSesion(false);
             }}
           />
         ) : (
           <>
+            {errorCarga && (
+              <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-center justify-between gap-2 text-[11px] text-amber-800 shrink-0">
+                <span>{errorCarga}</span>
+                <button
+                  type="button"
+                  onClick={() => cargarDatosUsuario(usuario)}
+                  className="font-bold underline shrink-0 cursor-pointer"
+                >
+                  Reintentar
+                </button>
+              </div>
+            )}
+
             {vista === 'dashboard' && (
               <Dashboard
                 perfil={perfil}
@@ -179,7 +222,11 @@ export default function App() {
                 perfilInicial={{ ...perfil, correo: usuario.email }}
                 onBack={() => setVista(vistaAnterior)}
                 onSaved={(nuevoPerfil) =>
-                  setPerfil({ ...nuevoPerfil, actualizado_en: new Date().toISOString() })
+                  setPerfil({
+                    ...nuevoPerfil,
+                    correo: nuevoPerfil.correo || usuario.email || '',
+                    actualizado_en: new Date().toISOString(),
+                  })
                 }
               />
             )}

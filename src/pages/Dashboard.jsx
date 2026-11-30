@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import {
   Menu,
   GraduationCap,
@@ -5,7 +6,7 @@ import {
   Briefcase,
   FolderGit2,
   Code2,
-  Printer,
+  FileText,
   Clock,
   FileCheck2,
   ChevronRight,
@@ -65,8 +66,14 @@ export default function Dashboard({
   onOpenDrawer,
   onNavigate,
 }) {
-  const primerNombre = perfil?.nombre_completo
-    ? perfil.nombre_completo.trim().split(' ')[0]
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [perfil?.avatar_url]);
+
+  const primerNombre = perfil?.nombre_completo?.trim()
+    ? perfil.nombre_completo.trim().split(/\s+/)[0]
     : 'Bienvenido';
 
   const totalEvidencias = evidencias.length;
@@ -111,12 +118,13 @@ export default function Dashboard({
           type="button"
           onClick={() => onNavigate('editar-perfil')}
           title="Editar perfil"
-          className="cursor-pointer"
+          className="cursor-pointer rounded-full"
         >
-          {perfil?.avatar_url ? (
+          {perfil?.avatar_url && !avatarError ? (
             <img
               src={perfil.avatar_url}
               alt="Avatar"
+              onError={() => setAvatarError(true)}
               className="w-9 h-9 rounded-full object-cover border border-slate-200 shadow-2xs"
             />
           ) : (
@@ -136,9 +144,10 @@ export default function Dashboard({
       </div>
 
       {/* Aviso de estado del perfil */}
-      <div
+      <button
+        type="button"
         onClick={() => onNavigate('editar-perfil')}
-        className={`mb-4 p-3 rounded-2xl border flex items-center justify-between gap-3 cursor-pointer transition ${
+        className={`w-full text-left mb-4 p-3 rounded-2xl border flex items-center justify-between gap-3 cursor-pointer transition ${
           perfilCompleto
             ? 'bg-emerald-50/70 border-emerald-200/80 text-emerald-900'
             : 'bg-amber-50/80 border-amber-200/80 text-amber-900'
@@ -156,13 +165,13 @@ export default function Dashboard({
             </p>
             <p className="text-[11px] opacity-80 truncate">
               {perfilCompleto
-                ? 'Teléfono, ubicación y enlaces listos para tu CV.'
+                ? 'Datos básicos listos para generar tu currículum.'
                 : 'Agrega tu teléfono, ciudad o enlaces para tu currículum.'}
             </p>
           </div>
         </div>
         <ChevronRight className="w-4 h-4 opacity-60 shrink-0" />
-      </div>
+      </button>
 
       {/* Métricas principales (KPIs) */}
       <div className="grid grid-cols-3 gap-2.5 mb-5">
@@ -262,10 +271,11 @@ export default function Dashboard({
         ) : (
           <div className="space-y-2">
             {recientes.map((item) => (
-              <div
+              <button
                 key={item.id}
+                type="button"
                 onClick={() => onNavigate(item.seccion)}
-                className="bg-white px-3.5 py-2.5 rounded-xl border border-slate-100 flex items-center justify-between gap-2 hover:border-blue-200 transition cursor-pointer"
+                className="w-full text-left bg-white px-3.5 py-2.5 rounded-xl border border-slate-100 flex items-center justify-between gap-2 hover:border-blue-200 transition cursor-pointer"
               >
                 <div className="min-w-0">
                   <span className="text-[10px] font-semibold text-blue-600">
@@ -279,20 +289,20 @@ export default function Dashboard({
                   </p>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
-              </div>
+              </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Botón rápido para imprimir CV */}
+      {/* Botón rápido para ver y exportar CV */}
       <button
         type="button"
         onClick={() => onNavigate('imprimir-cv')}
         className="w-full py-3 px-4 bg-blue-700 hover:bg-blue-800 text-white rounded-2xl shadow-sm flex items-center justify-center gap-2 text-xs font-semibold transition cursor-pointer mt-auto"
       >
-        <Printer className="w-4 h-4" />
-        <span>Vista previa e Imprimir CV</span>
+        <FileText className="w-4 h-4" />
+        <span>Vista previa y PDF del CV</span>
       </button>
     </div>
   );

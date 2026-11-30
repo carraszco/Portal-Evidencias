@@ -11,6 +11,21 @@ import {
 
 const GRUPOS = ['Todas', 'Técnicas', 'Blandas', 'Idiomas'];
 
+const NIVEL_A_PORCENTAJE = {
+  Básico: 40,
+  Intermedio: 65,
+  Avanzado: 85,
+  Experto: 98,
+};
+
+const porcentajeANivel = (valor) => {
+  const num = Number(valor || 0);
+  if (num < 50) return 'Básico';
+  if (num < 75) return 'Intermedio';
+  if (num < 90) return 'Avanzado';
+  return 'Experto';
+};
+
 const FORM_INICIAL = {
   categoria: 'Técnicas',
   titulo: '',
@@ -29,6 +44,7 @@ export default function Habilidades({
   const [modalNuevo, setModalNuevo] = useState(false);
   const [editandoId, setEditandoId] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  const [eliminandoId, setEliminandoId] = useState(null);
   const [errorModal, setErrorModal] = useState('');
   const [form, setForm] = useState(FORM_INICIAL);
 
@@ -45,12 +61,13 @@ export default function Habilidades({
   };
 
   const abrirEdicion = (item) => {
+    const porcentaje = Number(item.horas || 85);
     setEditandoId(item.id);
     setForm({
       categoria: item.categoria || 'Técnicas',
       titulo: item.titulo || '',
-      nivelTexto: item.institucion || 'Avanzado',
-      porcentaje: Number(item.horas || 85),
+      nivelTexto: item.institucion || porcentajeANivel(porcentaje),
+      porcentaje,
     });
     setErrorModal('');
     setModalNuevo(true);
@@ -59,15 +76,24 @@ export default function Habilidades({
   const handleGuardar = async (e) => {
     e.preventDefault();
     setErrorModal('');
+
+    const titulo = form.titulo.trim();
+    if (!titulo) {
+      setErrorModal('Escribe el nombre de la habilidad o herramienta.');
+      return;
+    }
+
+    const porcentajeFinal = Math.min(100, Math.max(10, Number(form.porcentaje || 75)));
+
     setGuardando(true);
     try {
       const payload = {
         seccion: 'habilidades',
         categoria: form.categoria,
-        titulo: form.titulo,
+        titulo,
         institucion: form.nivelTexto,
         fecha_obtencion: form.nivelTexto,
-        horas: Number(form.porcentaje),
+        horas: porcentajeFinal,
       };
 
       if (editandoId) {
@@ -86,118 +112,143 @@ export default function Habilidades({
     }
   };
 
+  const handleEliminarHabilidad = async (id) => {
+    if (eliminandoId) return;
+    if (!window.confirm('¿Seguro que deseas eliminar esta habilidad?')) return;
+
+    setEliminandoId(id);
+    try {
+      await onEliminar(id);
+    } catch (err) {
+      alert(err.message || 'No se pudo eliminar la habilidad.');
+    } finally {
+      setEliminandoId(null);
+    }
+  };
+
   return (
-    <div className="flex-1 flex flex-col px-5 pt-6 pb-6 bg-[#F8FAFC] relative overflow-y-auto">
-      <div className="flex items-center justify-between mb-5">
-        <button
-          type="button"
-          onClick={onOpenDrawer}
-          className="flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Mi trayectoria</span>
-        </button>
-        <button onClick={onOpenDrawer} className="text-slate-600 p-1 cursor-pointer">
-          <MoreHorizontal className="w-5 h-5" />
-        </button>
-      </div>
-
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Habilidades</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Competencias técnicas, personales e idiomas.
-        </p>
-      </div>
-
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4">
-        {GRUPOS.map((grupo) => (
+    <div className="flex-1 flex flex-col bg-[#F8FAFC] relative overflow-hidden">
+      <div className="flex-1 overflow-y-auto px-5 pt-6 pb-24">
+        <div className="flex items-center justify-between mb-5">
           <button
-            key={grupo}
             type="button"
-            onClick={() => setFiltro(grupo)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
-              filtro === grupo
-                ? 'bg-blue-700 text-white'
-                : 'bg-slate-200/70 text-slate-600 hover:bg-slate-200'
-            }`}
+            onClick={onOpenDrawer}
+            className="flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
           >
-            {grupo}
+            <ArrowLeft className="w-4 h-4" />
+            <span>Mi trayectoria</span>
           </button>
-        ))}
-      </div>
+          <button
+            type="button"
+            onClick={onOpenDrawer}
+            className="text-slate-600 p-1 cursor-pointer"
+          >
+            <MoreHorizontal className="w-5 h-5" />
+          </button>
+        </div>
 
-      <div className="space-y-2.5">
-        {filtradas.length === 0 ? (
-          <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center">
-            <p className="text-xs text-slate-500">Sin habilidades en esta categoría.</p>
-          </div>
-        ) : (
-          filtradas.map((item) => {
-            const dominio = Math.min(100, Math.max(10, Number(item.horas || 75)));
-            return (
-              <div
-                key={item.id}
-                className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                      <Code2 className="w-4 h-4" />
+        <div className="mb-4">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Habilidades</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Competencias técnicas, personales e idiomas.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4">
+          {GRUPOS.map((grupo) => (
+            <button
+              key={grupo}
+              type="button"
+              onClick={() => setFiltro(grupo)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
+                filtro === grupo
+                  ? 'bg-blue-700 text-white'
+                  : 'bg-slate-200/70 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {grupo}
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-2.5">
+          {filtradas.length === 0 ? (
+            <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center">
+              <p className="text-xs text-slate-500">Sin habilidades en esta categoría.</p>
+            </div>
+          ) : (
+            filtradas.map((item) => {
+              const dominio = Math.min(100, Math.max(10, Number(item.horas || 75)));
+              return (
+                <div
+                  key={item.id}
+                  className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <Code2 className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-xs font-bold text-slate-900 truncate">{item.titulo}</h3>
+                        <p className="text-[10px] text-slate-400">
+                          {item.categoria} • {item.institucion}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="text-xs font-bold text-slate-900 truncate">{item.titulo}</h3>
-                      <p className="text-[10px] text-slate-400">
-                        {item.categoria} • {item.institucion}
-                      </p>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => abrirEdicion(item)}
+                        className="text-slate-400 hover:text-blue-600 p-1 cursor-pointer"
+                        title="Editar habilidad"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={eliminandoId === item.id}
+                        onClick={() => handleEliminarHabilidad(item.id)}
+                        className="text-slate-300 hover:text-red-500 disabled:opacity-40 p-1 cursor-pointer"
+                        title="Eliminar habilidad"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => abrirEdicion(item)}
-                      className="text-slate-400 hover:text-blue-600 p-1 cursor-pointer"
-                      title="Editar habilidad"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onEliminar(item.id)}
-                      className="text-slate-300 hover:text-red-500 p-1 cursor-pointer"
-                      title="Eliminar habilidad"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-blue-600 rounded-full"
+                      style={{ width: `${dominio}%` }}
+                    />
                   </div>
                 </div>
-                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-blue-600 rounded-full"
-                    style={{ width: `${dominio}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })
-        )}
+              );
+            })
+          )}
+        </div>
       </div>
 
       <button
         type="button"
         onClick={abrirNuevo}
-        className="absolute bottom-6 right-5 w-12 h-12 bg-blue-700 hover:bg-blue-800 text-white rounded-2xl shadow-lg flex items-center justify-center transition cursor-pointer"
+        className="absolute bottom-6 right-5 z-20 w-12 h-12 bg-blue-700 hover:bg-blue-800 text-white rounded-2xl shadow-lg flex items-center justify-center transition cursor-pointer"
       >
         <Plus className="w-6 h-6" />
       </button>
 
       {modalNuevo && (
         <div className="absolute inset-0 z-50 bg-slate-900/50 flex items-end justify-center">
-          <div className="w-full bg-white rounded-t-3xl p-6 shadow-2xl">
+          <div className="w-full bg-white rounded-t-3xl p-6 shadow-2xl max-h-[90%] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-slate-900">
                 {editandoId ? 'Editar habilidad' : 'Agregar habilidad'}
               </h3>
-              <button onClick={() => setModalNuevo(false)} className="text-slate-400 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setModalNuevo(false)}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -237,14 +288,13 @@ export default function Habilidades({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Nivel</label>
                   <select
                     value={form.nivelTexto}
-                    onChange={(e) => {
-                      const mapa = { Básico: 40, Intermedio: 65, Avanzado: 85, Experto: 98 };
+                    onChange={(e) =>
                       setForm({
                         ...form,
                         nivelTexto: e.target.value,
-                        porcentaje: mapa[e.target.value] || 75,
-                      });
-                    }}
+                        porcentaje: NIVEL_A_PORCENTAJE[e.target.value] || 75,
+                      })
+                    }
                     className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
                   >
                     <option value="Básico">Básico</option>
@@ -260,7 +310,14 @@ export default function Habilidades({
                     min="10"
                     max="100"
                     value={form.porcentaje}
-                    onChange={(e) => setForm({ ...form, porcentaje: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({
+                        ...form,
+                        porcentaje: val,
+                        nivelTexto: val ? porcentajeANivel(val) : form.nivelTexto,
+                      });
+                    }}
                     className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
                   />
                 </div>
@@ -268,7 +325,7 @@ export default function Habilidades({
               <button
                 type="submit"
                 disabled={guardando}
-                className="w-full h-11 bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs rounded-xl cursor-pointer"
+                className="w-full h-11 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-semibold text-xs rounded-xl cursor-pointer"
               >
                 {guardando
                   ? 'Guardando...'

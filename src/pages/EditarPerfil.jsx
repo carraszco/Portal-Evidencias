@@ -14,6 +14,12 @@ import {
 } from 'lucide-react';
 import { actualizarPerfil, subirArchivo } from '../services/portalService';
 
+const normalizarUrl = (valor = '') => {
+  const limpia = valor.trim();
+  if (!limpia) return '';
+  return /^https?:\/\//i.test(limpia) ? limpia : `https://${limpia}`;
+};
+
 export default function EditarPerfil({ userId, perfilInicial, onBack, onSaved }) {
   const [form, setForm] = useState({
     nombre_completo: perfilInicial?.nombre_completo || '',
@@ -29,6 +35,7 @@ export default function EditarPerfil({ userId, perfilInicial, onBack, onSaved })
   const [nuevaOrg, setNuevaOrg] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
 
@@ -53,12 +60,20 @@ export default function EditarPerfil({ userId, perfilInicial, onBack, onSaved })
 
   const handleFotoChange = async (e) => {
     const archivo = e.target.files?.[0];
+    e.target.value = '';
     if (!archivo || !userId) return;
+
+    if (!archivo.type.startsWith('image/')) {
+      setError('Selecciona un archivo de imagen válido (JPG, PNG o WebP).');
+      return;
+    }
+
     setError('');
     setSubiendoFoto(true);
 
     try {
       const url = await subirArchivo(userId, archivo);
+      setAvatarError(false);
       setForm((prev) => ({ ...prev, avatar_url: url }));
     } catch (err) {
       setError(err.message || 'Error al subir la foto.');
@@ -72,23 +87,39 @@ export default function EditarPerfil({ userId, perfilInicial, onBack, onSaved })
     if (!userId) return;
     setError('');
 
+    const nombreLimpio = form.nombre_completo.trim();
+    if (!nombreLimpio) {
+      setError('El nombre completo es obligatorio.');
+      return;
+    }
+
     if (form.telefono && form.telefono.replace(/\D/g, '').length < 10) {
       setError('Ingresa un número de teléfono válido a 10 dígitos.');
       return;
     }
 
+    const orgPendiente = nuevaOrg.trim();
+    const organizacionesFinales =
+      orgPendiente && !form.organizaciones.includes(orgPendiente)
+        ? [...form.organizaciones, orgPendiente]
+        : form.organizaciones;
+
     setGuardando(true);
     try {
-      const actualizado = await actualizarPerfil(userId, {
-        ...form,
-        nombre_completo: form.nombre_completo.trim(),
+      const datosGuardar = {
+        nombre_completo: nombreLimpio,
         telefono: form.telefono.trim(),
         ubicacion: form.ubicacion.trim(),
-        github: form.github.trim(),
-        linkedin: form.linkedin.trim(),
+        github: normalizarUrl(form.github),
+        linkedin: normalizarUrl(form.linkedin),
         resumen: form.resumen.trim(),
-      });
-      onSaved(actualizado);
+        avatar_url: form.avatar_url,
+        organizaciones: organizacionesFinales,
+      };
+
+      const actualizado = await actualizarPerfil(userId, datosGuardar);
+      setNuevaOrg('');
+      onSaved({ ...actualizado, correo: form.correo });
       onBack();
     } catch (err) {
       setError(err.message || 'No se pudo guardar el perfil.');
@@ -119,10 +150,11 @@ export default function EditarPerfil({ userId, perfilInicial, onBack, onSaved })
 
       <div className="flex flex-col items-center mb-5">
         <div className="relative">
-          {form.avatar_url ? (
+          {form.avatar_url && !avatarError ? (
             <img
               src={form.avatar_url}
               alt="Avatar"
+              onError={() => setAvatarError(true)}
               className="w-20 h-20 rounded-full object-cover shadow-sm"
             />
           ) : (
@@ -206,7 +238,7 @@ export default function EditarPerfil({ userId, perfilInicial, onBack, onSaved })
             <div className="relative flex items-center">
               <Link2 className="w-4 h-4 text-slate-400 absolute left-3.5" />
               <input
-                type="url"
+                type="text"
                 placeholder="https://github.com/tu-usuario"
                 value={form.github}
                 onChange={(e) => setForm({ ...form, github: e.target.value })}
@@ -220,7 +252,7 @@ export default function EditarPerfil({ userId, perfilInicial, onBack, onSaved })
             <div className="relative flex items-center">
               <Link2 className="w-4 h-4 text-slate-400 absolute left-3.5" />
               <input
-                type="url"
+                type="text"
                 placeholder="https://linkedin.com/in/tu-perfil"
                 value={form.linkedin}
                 onChange={(e) => setForm({ ...form, linkedin: e.target.value })}
@@ -273,8 +305,9 @@ export default function EditarPerfil({ userId, perfilInicial, onBack, onSaved })
                     <span>{org}</span>
                     <button
                       type="button"
+                      aria-label={`Quitar ${org}`}
                       onClick={() => quitarOrganizacion(org)}
-                      className="hover:text-red-500 cursor-pointer"
+                      className="p-0.5 hover:text-red-500 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>

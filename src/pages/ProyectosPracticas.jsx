@@ -11,6 +11,11 @@ import {
   FileText,
   Pencil,
 } from 'lucide-react';
+import {
+  abrirUrlExterna,
+  normalizarUrlExterna,
+  validarArchivoAdjunto,
+} from '../utils/archivosYEnlaces';
 
 const TIPOS = ['Todos', 'Desarrollo Web', 'Móvil / Escritorio', 'Prácticas', 'Investigación'];
 
@@ -37,6 +42,7 @@ export default function ProyectosPracticas({
   const [editandoId, setEditandoId] = useState(null);
   const [detalle, setDetalle] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
   const [errorModal, setErrorModal] = useState('');
   const [form, setForm] = useState(FORM_INICIAL);
 
@@ -69,20 +75,42 @@ export default function ProyectosPracticas({
     setModalNuevo(true);
   };
 
+  const handleArchivoChange = (e) => {
+    const archivo = e.target.files?.[0] || null;
+    e.target.value = '';
+    const errorArchivo = validarArchivoAdjunto(archivo);
+    if (errorArchivo) {
+      setErrorModal(errorArchivo);
+      return;
+    }
+    setErrorModal('');
+    setForm((prev) => ({ ...prev, archivo }));
+  };
+
   const handleGuardar = async (e) => {
     e.preventDefault();
     setErrorModal('');
+
+    const titulo = form.titulo.trim();
+    const tecnologias = form.tecnologias.trim();
+    const fecha = form.fecha_obtencion.trim();
+
+    if (!titulo || !tecnologias || !fecha) {
+      setErrorModal('Completa el nombre del proyecto, tecnologías y fecha.');
+      return;
+    }
+
     setGuardando(true);
     try {
       const payload = {
         seccion: 'proyectos',
         categoria: form.categoria,
-        titulo: form.titulo,
-        institucion: form.institucion || form.tecnologias,
-        tecnologias: form.tecnologias,
-        fecha_obtencion: form.fecha_obtencion,
-        enlace: form.enlace,
-        descripcion: form.descripcion,
+        titulo,
+        institucion: form.institucion.trim() || tecnologias,
+        tecnologias,
+        fecha_obtencion: fecha,
+        enlace: normalizarUrlExterna(form.enlace),
+        descripcion: form.descripcion.trim(),
         horas: 0,
       };
 
@@ -102,112 +130,137 @@ export default function ProyectosPracticas({
     }
   };
 
+  const handleEliminarRegistro = async (id) => {
+    if (eliminando) return;
+    if (!window.confirm('¿Seguro que deseas eliminar este proyecto?')) return;
+
+    setEliminando(true);
+    try {
+      await onEliminar(id);
+      setDetalle(null);
+    } catch (err) {
+      alert(err.message || 'No se pudo eliminar el proyecto.');
+    } finally {
+      setEliminando(false);
+    }
+  };
+
   return (
-    <div className="flex-1 flex flex-col px-5 pt-6 pb-6 bg-[#F8FAFC] relative overflow-y-auto">
-      <div className="flex items-center justify-between mb-5">
-        <button
-          type="button"
-          onClick={onOpenDrawer}
-          className="flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Mi trayectoria</span>
-        </button>
-        <button onClick={onOpenDrawer} className="text-slate-600 p-1 cursor-pointer">
-          <MoreHorizontal className="w-5 h-5" />
-        </button>
-      </div>
-
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Proyectos/Prácticas</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Sistemas desarrollados, prototipos y estadías técnicas.
-        </p>
-      </div>
-
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4">
-        {TIPOS.map((tipo) => (
+    <div className="flex-1 flex flex-col bg-[#F8FAFC] relative overflow-hidden">
+      <div className="flex-1 overflow-y-auto px-5 pt-6 pb-24">
+        <div className="flex items-center justify-between mb-5">
           <button
-            key={tipo}
             type="button"
-            onClick={() => setFiltro(tipo)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
-              filtro === tipo
-                ? 'bg-blue-700 text-white'
-                : 'bg-slate-200/70 text-slate-600 hover:bg-slate-200'
-            }`}
+            onClick={onOpenDrawer}
+            className="flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
           >
-            {tipo}
+            <ArrowLeft className="w-4 h-4" />
+            <span>Mi trayectoria</span>
           </button>
-        ))}
-      </div>
+          <button
+            type="button"
+            onClick={onOpenDrawer}
+            className="text-slate-600 p-1 cursor-pointer"
+          >
+            <MoreHorizontal className="w-5 h-5" />
+          </button>
+        </div>
 
-      <div className="space-y-3">
-        {filtrados.length === 0 ? (
-          <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center">
-            <p className="text-xs text-slate-500">Aún no hay proyectos en esta categoría.</p>
-          </div>
-        ) : (
-          filtrados.map((item) => {
-            const tags = (item.tecnologias || item.institucion || '')
-              .split(',')
-              .map((t) => t.trim())
-              .filter(Boolean);
+        <div className="mb-4">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Proyectos/Prácticas</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Sistemas desarrollados, prototipos y estadías técnicas.
+          </p>
+        </div>
 
-            return (
-              <div
-                key={item.id}
-                onClick={() => setDetalle(item)}
-                className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs hover:border-blue-200 transition cursor-pointer"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
-                    <FolderGit2 className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-bold text-slate-900 truncate">{item.titulo}</h3>
-                      <span className="text-[10px] text-slate-400 shrink-0">{item.fecha_obtencion}</span>
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-4">
+          {TIPOS.map((tipo) => (
+            <button
+              key={tipo}
+              type="button"
+              onClick={() => setFiltro(tipo)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
+                filtro === tipo
+                  ? 'bg-blue-700 text-white'
+                  : 'bg-slate-200/70 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {tipo}
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          {filtrados.length === 0 ? (
+            <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center">
+              <p className="text-xs text-slate-500">Aún no hay proyectos en esta categoría.</p>
+            </div>
+          ) : (
+            filtrados.map((item) => {
+              const tags = (item.tecnologias || item.institucion || '')
+                .split(',')
+                .map((t) => t.trim())
+                .filter(Boolean);
+
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => setDetalle(item)}
+                  className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs hover:border-blue-200 transition cursor-pointer"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+                      <FolderGit2 className="w-5 h-5" />
                     </div>
-                    {item.descripcion && (
-                      <p className="text-[11px] text-slate-500 line-clamp-2 mt-1">{item.descripcion}</p>
-                    )}
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {tags.slice(0, 4).map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-medium"
-                        >
-                          {tag}
-                        </span>
-                      ))}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xs font-bold text-slate-900 truncate">{item.titulo}</h3>
+                        <span className="text-[10px] text-slate-400 shrink-0">{item.fecha_obtencion}</span>
+                      </div>
+                      {item.descripcion && (
+                        <p className="text-[11px] text-slate-500 line-clamp-2 mt-1">{item.descripcion}</p>
+                      )}
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {tags.slice(0, 4).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-medium"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            );
-          })
-        )}
+              );
+            })
+          )}
+        </div>
       </div>
 
       <button
         type="button"
         onClick={abrirNuevo}
-        className="absolute bottom-6 right-5 w-12 h-12 bg-blue-700 hover:bg-blue-800 text-white rounded-2xl shadow-lg flex items-center justify-center transition cursor-pointer"
+        className="absolute bottom-6 right-5 z-20 w-12 h-12 bg-blue-700 hover:bg-blue-800 text-white rounded-2xl shadow-lg flex items-center justify-center transition cursor-pointer"
       >
         <Plus className="w-6 h-6" />
       </button>
 
       {detalle && (
         <div className="absolute inset-0 z-50 bg-slate-900/50 flex items-end justify-center">
-          <div className="w-full bg-white rounded-t-3xl p-6 shadow-2xl space-y-4">
+          <div className="w-full bg-white rounded-t-3xl p-6 shadow-2xl space-y-4 max-h-[90%] overflow-y-auto">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="text-[11px] font-semibold text-violet-600">{detalle.categoria}</span>
                 <h3 className="text-base font-bold text-slate-900 mt-0.5">{detalle.titulo}</h3>
                 <p className="text-xs text-slate-400">{detalle.fecha_obtencion}</p>
               </div>
-              <button onClick={() => setDetalle(null)} className="text-slate-400 p-1 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setDetalle(null)}
+                className="text-slate-400 p-1 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -220,7 +273,7 @@ export default function ProyectosPracticas({
               {detalle.enlace && (
                 <button
                   type="button"
-                  onClick={() => window.open(detalle.enlace, '_blank')}
+                  onClick={() => abrirUrlExterna(detalle.enlace)}
                   className="flex-1 h-10 bg-slate-900 text-white font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -230,7 +283,7 @@ export default function ProyectosPracticas({
               {detalle.archivo_url && (
                 <button
                   type="button"
-                  onClick={() => window.open(detalle.archivo_url, '_blank')}
+                  onClick={() => abrirUrlExterna(detalle.archivo_url)}
                   className="flex-1 h-10 bg-blue-50 text-blue-700 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5" />
@@ -247,11 +300,9 @@ export default function ProyectosPracticas({
               </button>
               <button
                 type="button"
-                onClick={async () => {
-                  await onEliminar(detalle.id);
-                  setDetalle(null);
-                }}
-                className="px-3.5 h-10 bg-red-50 text-red-600 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                disabled={eliminando}
+                onClick={() => handleEliminarRegistro(detalle.id)}
+                className="px-3.5 h-10 bg-red-50 text-red-600 disabled:opacity-50 font-semibold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 title="Eliminar"
               >
                 <Trash2 className="w-4 h-4" />
@@ -268,7 +319,11 @@ export default function ProyectosPracticas({
               <h3 className="text-sm font-bold text-slate-900">
                 {editandoId ? 'Editar proyecto' : 'Registrar proyecto'}
               </h3>
-              <button onClick={() => setModalNuevo(false)} className="text-slate-400 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setModalNuevo(false)}
+                className="text-slate-400 cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -340,7 +395,7 @@ export default function ProyectosPracticas({
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Enlace GitHub / Demo (opcional)</label>
                 <input
-                  type="url"
+                  type="text"
                   placeholder="https://github.com/..."
                   value={form.enlace}
                   onChange={(e) => setForm({ ...form, enlace: e.target.value })}
@@ -350,18 +405,18 @@ export default function ProyectosPracticas({
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Memoria / Reporte PDF (opcional)</label>
                 <label className="w-full h-10 px-3 bg-slate-50 border border-dashed border-slate-300 rounded-xl flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
-                  <Upload className="w-4 h-4 text-blue-600" />
+                  <Upload className="w-4 h-4 text-blue-600 shrink-0" />
                   <span className="truncate">
                     {form.archivo
                       ? form.archivo.name
                       : editandoId
                       ? 'Reemplazar documento actual (opcional)...'
-                      : 'Adjuntar documento...'}
+                      : 'Adjuntar documento (máx. 5 MB)...'}
                   </span>
                   <input
                     type="file"
                     accept=".pdf,image/*"
-                    onChange={(e) => setForm({ ...form, archivo: e.target.files?.[0] || null })}
+                    onChange={handleArchivoChange}
                     className="hidden"
                   />
                 </label>
@@ -369,7 +424,7 @@ export default function ProyectosPracticas({
               <button
                 type="submit"
                 disabled={guardando}
-                className="w-full h-11 bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs rounded-xl cursor-pointer"
+                className="w-full h-11 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-semibold text-xs rounded-xl cursor-pointer"
               >
                 {guardando
                   ? 'Guardando...'

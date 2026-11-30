@@ -37,9 +37,9 @@ function traducirErrorAuth(error) {
 
 async function eliminarArchivoStorage(archivoUrl) {
   if (!archivoUrl || !archivoUrl.includes('/constancias/')) return;
-  const rutaArchivo = archivoUrl.split('/constancias/')[1];
-  if (rutaArchivo) {
-    await supabase.storage.from('constancias').remove([decodeURIComponent(rutaArchivo)]);
+  const rutaBruta = archivoUrl.split('/constancias/')[1]?.split('?')[0];
+  if (rutaBruta) {
+    await supabase.storage.from('constancias').remove([decodeURIComponent(rutaBruta)]);
   }
 }
 
@@ -160,7 +160,8 @@ export async function subirArchivo(userId, archivo) {
     throw new Error('El archivo supera el límite permitido de 5 MB.');
   }
 
-  const extension = archivo.name.split('.').pop();
+  const partes = archivo.name.split('.');
+  const extension = partes.length > 1 ? partes.pop().toLowerCase() : 'bin';
   const ruta = `${userId}/${Date.now()}.${extension}`;
 
   const { error: uploadError } = await supabase.storage
@@ -195,9 +196,9 @@ export async function crearEvidencia(userId, evidencia, archivo = null) {
   const {
     seccion,
     categoria,
-    titulo,
-    institucion,
-    fecha_obtencion,
+    titulo = '',
+    institucion = '',
+    fecha_obtencion = '',
     horas,
     descripcion = '',
     tecnologias = '',
@@ -238,16 +239,13 @@ export async function actualizarEvidencia(
 
   if (archivo) {
     archivo_url = await subirArchivo(userId, archivo);
-    if (archivoUrlAnterior) {
-      await eliminarArchivoStorage(archivoUrlAnterior);
-    }
   }
 
   const {
     categoria,
-    titulo,
-    institucion,
-    fecha_obtencion,
+    titulo = '',
+    institucion = '',
+    fecha_obtencion = '',
     horas,
     descripcion = '',
     tecnologias = '',
@@ -273,16 +271,24 @@ export async function actualizarEvidencia(
     .single();
 
   if (error) throw error;
+
+  if (archivo && archivoUrlAnterior) {
+    await eliminarArchivoStorage(archivoUrlAnterior);
+  }
+
   return data;
 }
 
-export async function eliminarEvidencia(evidenciaId, archivoUrl = '') {
+export async function eliminarEvidencia(userId, evidenciaId, archivoUrl = '') {
   verificarConexion();
-  await eliminarArchivoStorage(archivoUrl);
 
   const { error } = await supabase
     .from('evidencias')
     .delete()
-    .eq('id', evidenciaId);
+    .eq('id', evidenciaId)
+    .eq('usuario_id', userId);
+
   if (error) throw error;
+
+  await eliminarArchivoStorage(archivoUrl);
 }
