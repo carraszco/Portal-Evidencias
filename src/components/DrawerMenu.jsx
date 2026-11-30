@@ -1,7 +1,8 @@
-import { X, Printer, LogOut, ShieldCheck } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { X, ShieldCheck, FileText, LogOut } from 'lucide-react';
 
-const SECCIONES = [
-  { id: 'dashboard', label: 'Inicio (Dashboard)' },
+const ITEMS_NAVEGACION = [
+  { id: 'dashboard', label: 'Inicio' },
   { id: 'editar-perfil', label: 'Perfil' },
   { id: 'academica', label: 'Formación Académica' },
   { id: 'extraordinaria', label: 'Formación Extraordinaria' },
@@ -9,6 +10,17 @@ const SECCIONES = [
   { id: 'proyectos', label: 'Proyectos/Prácticas' },
   { id: 'habilidades', label: 'Habilidades' },
 ];
+
+const formatearFechaActualizacion = (fechaIso) => {
+  if (!fechaIso) return 'Sin cambios recientes';
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return 'Sin cambios recientes';
+  return fecha.toLocaleDateString('es-MX', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+};
 
 export default function DrawerMenu({
   abierto,
@@ -18,117 +30,124 @@ export default function DrawerMenu({
   onNavigate,
   onLogout,
 }) {
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [perfil?.avatar_url]);
+
   if (!abierto) return null;
 
-  const fechaActualizada = perfil?.actualizado_en
-    ? new Date(perfil.actualizado_en).toLocaleDateString('es-MX', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })
-    : 'Sin actualizaciones aún';
-
   return (
-    <div className="no-print absolute inset-0 z-40 flex bg-slate-900/35 backdrop-blur-[1px]">
-      <aside className="w-[82%] h-full bg-white rounded-r-3xl shadow-xl flex flex-col justify-between p-6 overflow-y-auto">
+    <div className="absolute inset-0 z-50 flex">
+      {/* Fondo oscuro */}
+      <div
+        onClick={onClose}
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-[1px]"
+      />
+
+      {/* Panel lateral */}
+      <aside className="relative z-10 w-[82%] max-w-[310px] h-full bg-white shadow-2xl flex flex-col justify-between p-5 overflow-y-auto">
         <div>
-          <div className="flex items-center justify-between mb-6">
-            <span className="text-xs font-bold text-blue-600">Mi currículum</span>
+          {/* Encabezado */}
+          <div className="flex items-center justify-between mb-5">
+            <span className="text-xs font-bold text-blue-700">Mi currículum</span>
             <button
               type="button"
               onClick={onClose}
-              className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              aria-label="Cerrar menú"
+              className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="mb-6">
-            {perfil?.avatar_url ? (
+          {/* Datos del usuario */}
+          <div className="mb-5">
+            {perfil?.avatar_url && !avatarError ? (
               <img
                 src={perfil.avatar_url}
                 alt="Avatar"
-                className="w-12 h-12 rounded-full object-cover mb-3 shadow-sm"
+                onError={() => setAvatarError(true)}
+                className="w-12 h-12 rounded-full object-cover border border-slate-200 mb-3"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-gradient-to-b from-fuchsia-700 via-purple-950 to-slate-950 mb-3 shadow-sm" />
+              <div className="w-12 h-12 rounded-full bg-gradient-to-b from-fuchsia-700 via-purple-950 to-slate-950 mb-3" />
             )}
-            <h2 className="text-lg font-bold text-slate-900 leading-tight">
-              {perfil?.nombre_completo || 'Completa tu perfil'}
+
+            <h2 className="text-base font-bold text-slate-900 leading-snug">
+              {perfil?.nombre_completo || 'Usuario'}
             </h2>
-            <div className="flex items-center gap-1 text-xs text-slate-400 mt-0.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span className="truncate">{perfil?.correo}</span>
-            </div>
+
+            {perfil?.correo && (
+              <p className="flex items-center gap-1 text-[11px] text-slate-500 mt-1 truncate">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="truncate">{perfil.correo}</span>
+              </p>
+            )}
           </div>
 
-          <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase mb-2 px-2">
-            Navegación
-          </p>
+          {/* Navegación */}
+          <div className="border-t border-slate-100 pt-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-2">
+              Navegación
+            </p>
 
-          <nav className="space-y-1">
-            {SECCIONES.map((item) => {
-              const activo = vistaActiva === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate(item.id);
-                    onClose();
-                  }}
-                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition cursor-pointer ${
-                    activo
-                      ? 'bg-blue-50 text-blue-600 font-semibold'
-                      : 'text-slate-700 hover:bg-slate-50 font-medium'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
+            <nav className="space-y-1">
+              {ITEMS_NAVEGACION.map((item) => {
+                const activo = vistaActiva === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onNavigate(item.id)}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl text-xs transition cursor-pointer ${
+                      activo
+                        ? 'bg-blue-50 text-blue-700 font-bold'
+                        : 'text-slate-700 font-medium hover:bg-slate-50'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
 
-          <div className="mt-5">
             <button
               type="button"
-              onClick={() => {
-                onNavigate('imprimir-cv');
-                onClose();
-              }}
-              className="w-full py-2.5 px-4 border border-slate-200 rounded-xl flex items-center gap-2.5 text-blue-600 hover:bg-blue-50/50 text-xs font-semibold transition cursor-pointer"
+              onClick={() => onNavigate('imprimir-cv')}
+              className="w-full mt-4 py-2.5 px-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 text-blue-700 text-xs font-semibold flex items-center gap-2 transition cursor-pointer"
             >
-              <Printer className="w-4 h-4" />
-              <span>Imprimir CV</span>
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>Vista previa y PDF del CV</span>
             </button>
           </div>
         </div>
 
-        <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-              <span>CV actualizado</span>
+        {/* Pie del menú */}
+        <div className="border-t border-slate-100 pt-4 mt-6 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+              <span className="text-[11px] font-semibold text-slate-700">
+                CV actualizado
+              </span>
             </div>
-            <p className="text-[11px] text-slate-400 pl-3 mt-0.5">{fechaActualizada}</p>
+            <p className="text-[10px] text-slate-400 pl-3 truncate">
+              {formatearFechaActualizacion(perfil?.actualizado_en)}
+            </p>
           </div>
 
           <button
             type="button"
-            onClick={() => {
-              onClose();
-              onLogout();
-            }}
-            title="Cerrar sesión"
-            className="flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
+            onClick={onLogout}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-red-500 hover:text-red-600 px-2 py-1 rounded-lg hover:bg-red-50 shrink-0 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Salir</span>
           </button>
         </div>
       </aside>
-
-      <div className="flex-1" onClick={onClose} />
     </div>
   );
 }

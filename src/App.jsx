@@ -234,6 +234,7 @@ export default function App() {
             {vista === 'academica' && (
               <FormacionAcademica
                 registros={filtrarSeccion('academica')}
+                onBack={() => setVista('dashboard')}
                 onOpenDrawer={() => setDrawerAbierto(true)}
                 onAgregar={handleAgregar}
                 onEditar={handleEditar}
@@ -244,6 +245,7 @@ export default function App() {
             {vista === 'extraordinaria' && (
               <FormacionExtraordinaria
                 evidencias={filtrarSeccion('extraordinaria')}
+                onBack={() => setVista('dashboard')}
                 onOpenDrawer={() => setDrawerAbierto(true)}
                 onAgregarEvidencia={handleAgregar}
                 onEditarEvidencia={handleEditar}
@@ -254,6 +256,7 @@ export default function App() {
             {vista === 'laboral' && (
               <ExperienciaLaboral
                 experiencias={filtrarSeccion('laboral')}
+                onBack={() => setVista('dashboard')}
                 onOpenDrawer={() => setDrawerAbierto(true)}
                 onAgregar={handleAgregar}
                 onEditar={handleEditar}
@@ -264,6 +267,7 @@ export default function App() {
             {vista === 'proyectos' && (
               <ProyectosPracticas
                 proyectos={filtrarSeccion('proyectos')}
+                onBack={() => setVista('dashboard')}
                 onOpenDrawer={() => setDrawerAbierto(true)}
                 onAgregar={handleAgregar}
                 onEditar={handleEditar}
@@ -274,6 +278,7 @@ export default function App() {
             {vista === 'habilidades' && (
               <Habilidades
                 habilidades={filtrarSeccion('habilidades')}
+                onBack={() => setVista('dashboard')}
                 onOpenDrawer={() => setDrawerAbierto(true)}
                 onAgregar={handleAgregar}
                 onEditar={handleEditar}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
-  MoreHorizontal,
+  Menu,
   ListFilter,
   Microscope,
   Presentation,
@@ -40,6 +40,7 @@ const FORM_INICIAL = {
 
 export default function FormacionExtraordinaria({
   evidencias = [],
+  onBack,
   onOpenDrawer,
   onAgregarEvidencia,
   onEditarEvidencia,
@@ -157,18 +158,19 @@ export default function FormacionExtraordinaria({
         <div className="flex items-center justify-between mb-5">
           <button
             type="button"
-            onClick={onOpenDrawer}
-            className="flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+            onClick={onBack}
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 py-1 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Mi perfil académico</span>
+            <span>Inicio</span>
           </button>
           <button
             type="button"
             onClick={onOpenDrawer}
-            className="text-slate-600 hover:text-slate-900 p-1 cursor-pointer"
+            title="Abrir menú"
+            className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-slate-700 hover:bg-slate-50 shadow-2xs cursor-pointer"
           >
-            <MoreHorizontal className="w-5 h-5" />
+            <Menu className="w-4 h-4" />
           </button>
         </div>
 
