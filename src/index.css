@@ -22,57 +22,59 @@ html.dark .bg-white\/95:not(#cv-imprimible):not(#cv-imprimible *) {
 html.dark .bg-\[\#F1F5F9\]:not(#cv-imprimible):not(#cv-imprimible *),
 html.dark .bg-\[\#F3F4F6\]:not(#cv-imprimible):not(#cv-imprimible *),
 html.dark .bg-\[\#EEF2F6\]:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-slate-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-slate-100:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-slate-200:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-slate-200\/60:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-slate-200\/70:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-slate-200\/80:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-gray-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-gray-100:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-gray-200:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-zinc-100:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-zinc-200:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="bg-slate-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-slate-100"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-slate-200"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-gray-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-gray-100"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-gray-200"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-zinc-100"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-zinc-200"]:not(#cv-imprimible):not(#cv-imprimible *) {
   background-color: #1e293b !important;
 }
 
 /* Suavizado de insignias de íconos y banners en modo oscuro */
-html.dark .bg-blue-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-blue-100:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="bg-blue-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-blue-100"]:not(#cv-imprimible):not(#cv-imprimible *) {
   background-color: rgba(59, 130, 246, 0.16) !important;
 }
 
-html.dark .bg-indigo-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-indigo-100:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="bg-indigo-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-indigo-100"]:not(#cv-imprimible):not(#cv-imprimible *) {
   background-color: rgba(99, 102, 241, 0.16) !important;
 }
 
-html.dark .bg-emerald-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-emerald-100:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-green-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-teal-50:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="bg-emerald-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-emerald-100"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-green-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-green-100"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-teal-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-teal-100"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark .bg-\[\#ECFDF5\],
+html.dark .bg-\[\#E6F4EA\],
+html.dark .bg-\[\#F0FDF4\] {
   background-color: rgba(16, 185, 129, 0.15) !important;
 }
 
-html.dark .bg-amber-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-amber-100:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-orange-50:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="bg-amber-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-amber-100"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-orange-50"]:not(#cv-imprimible):not(#cv-imprimible *) {
   background-color: rgba(245, 158, 11, 0.16) !important;
 }
 
-html.dark .bg-purple-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-purple-100:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-violet-50:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="bg-purple-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-purple-100"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-violet-50"]:not(#cv-imprimible):not(#cv-imprimible *) {
   background-color: rgba(168, 85, 247, 0.16) !important;
 }
 
-html.dark .bg-cyan-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-sky-50:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="bg-cyan-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-sky-50"]:not(#cv-imprimible):not(#cv-imprimible *) {
   background-color: rgba(6, 182, 212, 0.16) !important;
 }
 
-html.dark .bg-rose-50:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .bg-red-50:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="bg-rose-50"]:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark [class*="bg-red-50"]:not(#cv-imprimible):not(#cv-imprimible *) {
   background-color: rgba(244, 63, 94, 0.16) !important;
 }
 
@@ -90,8 +92,11 @@ html.dark .text-indigo-700:not(#cv-imprimible):not(#cv-imprimible *) {
 html.dark .text-emerald-600:not(#cv-imprimible):not(#cv-imprimible *),
 html.dark .text-emerald-700:not(#cv-imprimible):not(#cv-imprimible *),
 html.dark .text-emerald-800:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark .text-emerald-900:not(#cv-imprimible):not(#cv-imprimible *),
 html.dark .text-green-600:not(#cv-imprimible):not(#cv-imprimible *),
-html.dark .text-teal-600:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark .text-green-700:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark .text-teal-600:not(#cv-imprimible):not(#cv-imprimible *),
+html.dark .text-teal-700:not(#cv-imprimible):not(#cv-imprimible *) {
   color: #34d399 !important;
 }
 
@@ -157,11 +162,11 @@ html.dark .border-gray-200:not(#cv-imprimible):not(#cv-imprimible *) {
   border-color: #1e293b !important;
 }
 
-html.dark .border-emerald-200:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="border-emerald-"]:not(#cv-imprimible):not(#cv-imprimible *) {
   border-color: rgba(16, 185, 129, 0.28) !important;
 }
 
-html.dark .border-amber-200:not(#cv-imprimible):not(#cv-imprimible *) {
+html.dark [class*="border-amber-"]:not(#cv-imprimible):not(#cv-imprimible *) {
   border-color: rgba(245, 158, 11, 0.28) !important;
 }
 
