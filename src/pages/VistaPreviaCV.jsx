@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { ChevronLeft, Download, Mail, Phone, MapPin, Link2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  Download,
+  Mail,
+  Phone,
+  MapPin,
+  Link2,
+  SlidersHorizontal,
+  Check,
+} from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -23,6 +32,16 @@ const obtenerPromedioAcademico = (item) => {
 
 export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
   const [generando, setGenerando] = useState(false);
+  const [mostrarOpciones, setMostrarOpciones] = useState(false);
+  const [seccionesActivas, setSeccionesActivas] = useState({
+    resumen: true,
+    academica: true,
+    laboral: true,
+    proyectos: true,
+    extraordinaria: true,
+    habilidades: true,
+    organizaciones: true,
+  });
 
   const porSeccion = (sec) => evidencias.filter((e) => e.seccion === sec);
 
@@ -33,6 +52,27 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
   const habilidades = porSeccion('habilidades');
 
   const totalHoras = extraordinaria.reduce((acc, item) => acc + Number(item.horas || 0), 0);
+
+  const opcionesSecciones = [
+    { id: 'resumen', label: 'Perfil', disponible: Boolean(perfil?.resumen) },
+    { id: 'academica', label: 'Formación', disponible: academica.length > 0 },
+    { id: 'laboral', label: 'Experiencia', disponible: laboral.length > 0 },
+    { id: 'proyectos', label: 'Proyectos', disponible: proyectos.length > 0 },
+    { id: 'extraordinaria', label: 'Cursos', disponible: extraordinaria.length > 0 },
+    { id: 'habilidades', label: 'Habilidades', disponible: habilidades.length > 0 },
+    {
+      id: 'organizaciones',
+      label: 'Comunidades',
+      disponible: Boolean(perfil?.organizaciones?.length > 0),
+    },
+  ].filter((op) => op.disponible);
+
+  const alternarSeccion = (id) => {
+    setSeccionesActivas((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
 
   const generarPDF = async () => {
     setGenerando(true);
@@ -151,14 +191,14 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       y += 4;
 
       // --- PERFIL PROFESIONAL ---
-      if (perfil?.resumen) {
+      if (seccionesActivas.resumen && perfil?.resumen) {
         dibujarTituloSeccion('Perfil Profesional');
         dibujarParrafo(perfil.resumen, 9, [51, 65, 85]);
         y += 1.5;
       }
 
       // --- FORMACIÓN ACADÉMICA ---
-      if (academica.length > 0) {
+      if (seccionesActivas.academica && academica.length > 0) {
         dibujarTituloSeccion('Formación Académica');
         academica.forEach((item) => {
           dibujarEncabezadoItem(item.titulo, item.fecha_obtencion || '', 9.5);
@@ -172,7 +212,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       }
 
       // --- EXPERIENCIA LABORAL ---
-      if (laboral.length > 0) {
+      if (seccionesActivas.laboral && laboral.length > 0) {
         dibujarTituloSeccion('Experiencia Laboral');
         laboral.forEach((item) => {
           dibujarEncabezadoItem(item.titulo, item.fecha_obtencion || '', 9.5);
@@ -190,7 +230,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       }
 
       // --- PROYECTOS Y PRÁCTICAS ---
-      if (proyectos.length > 0) {
+      if (seccionesActivas.proyectos && proyectos.length > 0) {
         dibujarTituloSeccion('Proyectos y Prácticas');
         proyectos.forEach((item) => {
           dibujarEncabezadoItem(item.titulo, item.fecha_obtencion || '', 9.5);
@@ -205,7 +245,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       }
 
       // --- CURSOS Y CERTIFICACIONES ---
-      if (extraordinaria.length > 0) {
+      if (seccionesActivas.extraordinaria && extraordinaria.length > 0) {
         dibujarTituloSeccion(
           'Cursos y Certificaciones',
           totalHoras > 0 ? `${totalHoras} hrs acumuladas` : ''
@@ -225,7 +265,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       }
 
       // --- HABILIDADES ---
-      if (habilidades.length > 0) {
+      if (seccionesActivas.habilidades && habilidades.length > 0) {
         dibujarTituloSeccion('Habilidades');
         const listaHabilidades = habilidades
           .map((h) => `${h.titulo}${h.institucion ? ` (${h.institucion})` : ''}`)
@@ -235,7 +275,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
       }
 
       // --- ORGANIZACIONES ---
-      if (perfil?.organizaciones?.length > 0) {
+      if (seccionesActivas.organizaciones && perfil?.organizaciones?.length > 0) {
         dibujarTituloSeccion('Comunidades y Organizaciones');
         dibujarParrafo(perfil.organizaciones.join('   |   '), 8.8, [71, 85, 105]);
       }
@@ -280,25 +320,73 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
   return (
     <div className="flex-1 flex flex-col bg-white overflow-y-auto">
       {/* Barra superior */}
-      <div className="no-print sticky top-0 z-20 bg-white border-b border-slate-100 px-5 py-3.5 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          <span>Volver</span>
-        </button>
+      <div className="no-print sticky top-0 z-20 bg-white border-b border-slate-100">
+        <div className="px-4 py-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer shrink-0"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span>Volver</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={generarPDF}
-          disabled={generando}
-          className="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>{generando ? 'Generando...' : 'Descargar / Compartir PDF'}</span>
-        </button>
+          <div className="flex items-center gap-2">
+            {opcionesSecciones.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setMostrarOpciones((prev) => !prev)}
+                className={`px-2.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ${
+                  mostrarOpciones
+                    ? 'bg-blue-50 text-blue-700 border-blue-500/30'
+                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Secciones</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={generarPDF}
+              disabled={generando}
+              className="px-3 py-2 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{generando ? 'Generando...' : 'Exportar PDF'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Selector desplegable de apartados */}
+        {mostrarOpciones && opcionesSecciones.length > 0 && (
+          <div className="px-4 pb-3 pt-1 border-t border-slate-100 bg-slate-50">
+            <p className="text-[10px] font-semibold text-slate-500 mb-2">
+              Elige qué apartados incluir en tu currículum:
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {opcionesSecciones.map((op) => {
+                const activo = seccionesActivas[op.id];
+                return (
+                  <button
+                    key={op.id}
+                    type="button"
+                    onClick={() => alternarSeccion(op.id)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                      activo
+                        ? 'bg-blue-50 text-blue-700 border-blue-500/30'
+                        : 'bg-white text-slate-500 border-slate-200 opacity-70'
+                    }`}
+                  >
+                    {activo && <Check className="w-3 h-3 shrink-0" />}
+                    <span>{op.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Vista previa en pantalla (siempre estilo hoja blanca) */}
@@ -359,7 +447,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         </header>
 
         {/* Perfil Profesional */}
-        {perfil?.resumen && (
+        {seccionesActivas.resumen && perfil?.resumen && (
           <section>
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1 mb-2">
               Perfil Profesional
@@ -369,7 +457,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         )}
 
         {/* Formación Académica */}
-        {academica.length > 0 && (
+        {seccionesActivas.academica && academica.length > 0 && (
           <section>
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1 mb-2.5">
               Formación Académica
@@ -395,7 +483,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         )}
 
         {/* Experiencia Laboral */}
-        {laboral.length > 0 && (
+        {seccionesActivas.laboral && laboral.length > 0 && (
           <section>
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1 mb-2.5">
               Experiencia Laboral
@@ -423,7 +511,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         )}
 
         {/* Proyectos y Prácticas */}
-        {proyectos.length > 0 && (
+        {seccionesActivas.proyectos && proyectos.length > 0 && (
           <section>
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1 mb-2.5">
               Proyectos y Prácticas
@@ -452,7 +540,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         )}
 
         {/* Formación Extraordinaria */}
-        {extraordinaria.length > 0 && (
+        {seccionesActivas.extraordinaria && extraordinaria.length > 0 && (
           <section>
             <div className="flex items-center justify-between border-b border-slate-200 pb-1 mb-2.5">
               <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
@@ -485,7 +573,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         )}
 
         {/* Habilidades */}
-        {habilidades.length > 0 && (
+        {seccionesActivas.habilidades && habilidades.length > 0 && (
           <section>
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1 mb-2">
               Habilidades
@@ -505,7 +593,7 @@ export default function VistaPreviaCV({ perfil, evidencias = [], onBack }) {
         )}
 
         {/* Organizaciones */}
-        {perfil?.organizaciones?.length > 0 && (
+        {seccionesActivas.organizaciones && perfil?.organizaciones?.length > 0 && (
           <section>
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1 mb-2">
               Comunidades y Organizaciones

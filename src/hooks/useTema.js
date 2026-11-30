@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 
 const CLAVE_TEMA = 'portal_evidencias_tema';
 
@@ -14,6 +16,20 @@ function obtenerTemaInicial() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches
     ? 'oscuro'
     : 'claro';
+}
+
+async function sincronizarBarraEstado(esOscuro) {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await StatusBar.setStyle({
+      style: esOscuro ? Style.Dark : Style.Light,
+    });
+    await StatusBar.setBackgroundColor({
+      color: esOscuro ? '#090D16' : '#FFFFFF',
+    });
+  } catch {
+    // Ignorar en dispositivos que gestionan edge-to-edge automáticamente
+  }
 }
 
 export function useTema() {
@@ -36,6 +52,8 @@ export function useTema() {
     if (metaTheme) {
       metaTheme.setAttribute('content', esOscuro ? '#090D16' : '#FFFFFF');
     }
+
+    sincronizarBarraEstado(esOscuro);
   }, [tema]);
 
   const alternarTema = () => {

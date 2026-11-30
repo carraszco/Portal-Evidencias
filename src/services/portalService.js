@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_IMAGE_DIMENSION = 1600;
 const APP_URL = 'https://portal-evidencias.vercel.app/';
 
 function verificarConexion() {
@@ -41,6 +42,80 @@ async function eliminarArchivoStorage(archivoUrl) {
   if (rutaBruta) {
     await supabase.storage.from('constancias').remove([decodeURIComponent(rutaBruta)]);
   }
+}
+
+async function optimizarImagenAntesDeSubir(archivo) {
+  if (
+    !archivo ||
+    !archivo.type?.startsWith('image/') ||
+    archivo.type === 'image/gif' ||
+    archivo.type === 'image/svg+xml'
+  ) {
+    return archivo;
+  }
+
+  // Si ya pesa menos de 600 KB, conservar original sin recomprimir
+  if (archivo.size <= 600 * 1024) {
+    return archivo;
+  }
+
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(archivo);
+    const img = new Image();
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+
+      let { width, height } = img;
+      if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) {
+        if (width > height) {
+          height = Math.round((height * MAX_IMAGE_DIMENSION) / width);
+          width = MAX_IMAGE_DIMENSION;
+        } else {
+          width = Math.round((width * MAX_IMAGE_DIMENSION) / height);
+          height = MAX_IMAGE_DIMENSION;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(archivo);
+        return;
+      }
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || blob.size >= archivo.size) {
+            resolve(archivo);
+            return;
+          }
+          const nombreSinExt = archivo.name.replace(/\.[^.]+$/, '') || 'evidencia';
+          const archivoOptimizado = new File([blob], `${nombreSinExt}.jpg`, {
+            type: 'image/jpeg',
+            lastModified: Date.now(),
+          });
+          resolve(archivoOptimizado);
+        },
+        'image/jpeg',
+        0.82
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(archivo);
+    };
+
+    img.src = objectUrl;
+  });
 }
 
 // --- AUTENTICACIÓN ---
@@ -156,17 +231,19 @@ export async function actualizarPerfil(userId, datosPerfil) {
 // --- EVIDENCIAS Y ARCHIVOS ---
 export async function subirArchivo(userId, archivo) {
   verificarConexion();
-  if (archivo.size > MAX_FILE_SIZE) {
+  const archivoFinal = await optimizarImagenAntesDeSubir(archivo);
+
+  if (archivoFinal.size > MAX_FILE_SIZE) {
     throw new Error('El archivo supera el límite permitido de 5 MB.');
   }
 
-  const partes = archivo.name.split('.');
+  const partes = archivoFinal.name.split('.');
   const extension = partes.length > 1 ? partes.pop().toLowerCase() : 'bin';
   const ruta = `${userId}/${Date.now()}.${extension}`;
 
   const { error: uploadError } = await supabase.storage
     .from('constancias')
-    .upload(ruta, archivo);
+    .upload(ruta, archivoFinal);
 
   if (uploadError) throw uploadError;
 
